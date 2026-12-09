@@ -85,6 +85,8 @@ const HTML=`
   <details><summary>結果の決まり方（仮の計算ルール）</summary><ul>
     <li>スピードが巡航速度、スタミナが持久力。尽きると失速し、根性が高いほど粘ります。</li>
     <li>脚質で序盤の位置取りが変わり、ラスト約500mから瞬発力で末脚。脚をためた馬ほど伸びます。</li>
+    <li>ペースはレースごとに変わり、逃げ・先行馬が多いほどハイペースになりやすい。スローなら前が残り、ハイなら差し・追込が届きやすくなります。</li>
+    <li>中山適性（中山の芝での成績が他より良いか）が高い馬は、小回りのコーナーでロスが少なく、全体の走りも少し良くなります。</li>
     <li>前の馬のすぐ後ろにつけると風よけになり、スタミナを温存して末脚が少し伸びます。</li>
     <li>ゴール前の急坂（ラスト200m）でパワーが効き、コーナーは外を回るほど距離ロス。</li>
     <li>馬場が重いほど全体が遅くなり、道悪の数値が低い馬は不利、高い馬は有利。雨・雪は展開が荒れやすくなります。</li>
@@ -96,8 +98,8 @@ const HTML=`
 const STY=['逃げ','先行','差し','追込'];
 const COATS={'鹿毛':['#8a4b24','#4e2812'],'黒鹿毛':['#4a2a18','#24130a'],'青鹿毛':['#2b2220','#120c0b'],'栗毛':['#b5651d','#6e3a0e'],'栃栗毛':['#8c4a1c','#5a2c0c'],'芦毛':['#b9b9b4','#77777a'],'白毛':['#f2f2ee','#b8b8b8']};
 const WAKU=[['#f4f4f4','#222'],['#222','#fff'],['#e33b2e','#fff'],['#2f6fe0','#fff'],['#f3d31c','#222'],['#2aa84a','#fff'],['#f08a1d','#222'],['#f39ac4','#222']];
-const NUMK=[['spd','スピード'],['sta','スタミナ'],['pow','パワー'],['kick','瞬発力'],['guts','根性'],['mud','道悪'],['jk','騎手力']];
-const DEF={age:4,sex:'牡',coat:'鹿毛',style:1,spd:70,sta:70,pow:70,kick:70,guts:70,mud:50,jk:65};
+const NUMK=[['spd','スピード'],['sta','スタミナ'],['pow','パワー'],['kick','瞬発力'],['guts','根性'],['mud','道悪'],['nak','中山適性'],['jk','騎手力']];
+const DEF={age:4,sex:'牡',coat:'鹿毛',style:1,spd:70,sta:70,pow:70,kick:70,guts:70,mud:50,nak:50,jk:65};
 /* 出走馬が未登録のときのデモ用（架空の馬） */
 const DEMO=[['ユキミノサクラ',4,'牝','栗毛',78,1,82,80,70,84,76,55],['ゴールドアーチ',5,'牡','鹿毛',72,2,80,86,78,82,80,70],['ハヤテノツルギ',3,'牡','黒鹿毛',85,1,88,84,74,86,78,48],['シロガネスター',6,'牡','芦毛',66,3,76,88,72,90,84,62],['カゲロウライン',4,'牡','青鹿毛',70,0,84,78,80,70,86,66],['アマツヒバリ',3,'牝','鹿毛',74,2,83,80,68,88,72,40],['ベニノホムラ',5,'牡','栗毛',80,1,85,85,82,80,82,78],['クロガネボルト',7,'牡','黒鹿毛',62,0,78,74,86,66,90,85],['ミナモノヒカリ',4,'牡','鹿毛',76,2,86,90,76,85,80,58],['サザンクロス',5,'セ','栃栗毛',64,3,74,82,70,87,74,72],['ツキカゲマル',3,'牡','鹿毛',82,2,87,86,75,89,79,52],['オオゾラノウタ',6,'牝','芦毛',68,1,79,83,71,78,77,60],['イナズマリュウセイ',4,'牡','黒鹿毛',77,1,86,81,84,79,81,64],['フユノタイヨウ',5,'牡','栗毛',60,0,80,76,78,72,85,74],['ハルカゼノミチ',4,'牡','青鹿毛',71,3,82,88,73,88,76,50],['ヨイヤミノツバサ',8,'牡','鹿毛',58,2,72,84,70,80,88,80]]
   .map((a,i)=>({no:i+1,name:a[0],jockey:'',age:a[1],sex:a[2],coat:a[3],jk:a[4],style:a[5],spd:a[6],sta:a[7],pow:a[8],kick:a[9],guts:a[10],mud:a[11]}));
@@ -125,7 +127,7 @@ function derive(h){
   const sub=(fn)=>{const a=use.filter(fn);return{v:avg(a,r=>q(r)*cls(r)),n:a.length}};
   const rel=(o,sc)=>o.n?shrink(50+(o.v-all)*sc,o.n,50,3):50;
   const lg=sub(r=>r.dist>=2400),sh=sub(r=>r.dist&&r.dist<=1800),slope=sub(r=>/中山|阪神/.test(r.venue)),big=sub(r=>/東京|京都|新潟/.test(r.venue));
-  const wet=sub(r=>/稍|重|不/.test(r.going)),fins=use.map(r=>q(r)),mean=fins.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(fins.reduce((a,b)=>a+(b-mean)**2,0)/n);
+  const nk=sub(r=>r.venue==='中山'&&r.surf==='芝'),ot=sub(r=>r.venue!=='中山'),wet=sub(r=>/稍|重|不/.test(r.going)),fins=use.map(r=>q(r)),mean=fins.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(fins.reduce((a,b)=>a+(b-mean)**2,0)/n);
   const pop=+h.pop||0,mk=pop?(1-(pop-1)/15):0.5;
   const o={
     spd:Math.round(clamp(50+all*42+mk*10,40,98)),
@@ -134,6 +136,7 @@ function derive(h){
     kick:Math.round(clamp(rel(big,70)+14+all*16,35,98)),
     guts:Math.round(clamp(92-sd*70,40,95)),
     mud:Math.round(clamp(wet.n?shrink(50+(wet.v-all)*120,wet.n,50,2):50,15,95)),
+    nak:Math.round(clamp(nk.n&&ot.n?shrink(50+(nk.v-ot.v)*110,nk.n,50,2):50,15,95)),
     jk:70};
   const p=String(h.res&&h.res.pass||'').split('-').map(Number).filter(x=>x>0);
   if(p.length){const first=(p[0]+(p[1]||p[0]))/2,N=+h.field||16;o.style=first<=1.5?0:first<=N*0.35?1:first<=N*0.7?2:3}
@@ -154,11 +157,13 @@ function makeRace(hs,g,w,seed){
     const gp=g*0.06*(1-(+h.mud)/60)+g*0.12;
     const form=gauss(r)*0.16*(1.3-jk/100)*wet,late=gauss(r)*0.22*wet;
     const x={h,i,d:0,v:0,lane:i*0.85,tl:i*0.85,
-      cruise:16.1+(sp-70)*0.008-(wt(h)-55)*0.02-gp+form+(age===3?0.04:0),
+      cruise:16.45+(sp-70)*0.008-(wt(h)-55)*0.02-gp+form+(age===3?0.04:0)+((+h.nak||50)-50)*0.006,
       pool:118+st*0.7-Math.max(0,age-6)*5,t:null,ex:false,
       late,spurt:L-(480+(h.style>=2?110:0)+(jk-60)*2.2+gauss(r)*30*(1.2-jk/100))};
     x.stam=x.pool;return x});
-  return{R,t:0,r,g,wet,done:false,order:[]};
+  const fr=hs.filter(h=>(h.style|0)===0).length,pr=hs.filter(h=>(h.style|0)===1).length;
+  const pace=clamp(gauss(r)*0.22+0.12*(fr-1)+0.03*(pr-4),-0.5,0.6);
+  return{R,t:0,r,g,wet,done:false,order:[],pace,t1000:null};
 }
 function step(rc,dt){
   const R=rc.R,N=R.length,r=rc.r;
@@ -169,11 +174,11 @@ function step(rc,dt){
     const h=x.h,pw=+h.pow,kk=+h.kick,gu=+h.guts,jk=+h.jk;
     let tg=x.cruise;
     if(x.d<x.spurt){const want=[0,.22,.58,.85][h.style|0],me=N>1?x.rank/(N-1):0;
-      tg+=clamp((me-want)*0.9,-0.35,0.45)+(h.style==0&&x.d<500?0.25:0)}
-    else tg+=x.late+0.9+(kk-75)*0.012+(+h.spd-75)*0.012+Math.max(0,x.stam/x.pool)*1.0+[0,0,.1,.22][h.style|0];
+      tg+=clamp((me-want)*0.9,-0.35,0.45)+(h.style==0&&x.d<500?0.25:0)+((h.style|0)<=1?rc.pace*0.5:0)}
+    else tg+=x.late+0.9+(kk-75)*0.012+(+h.spd-75)*0.012+Math.max(0,x.stam/x.pool)*1.0+[0,0,.1,.22][h.style|0]+((h.style|0)>=2?rc.pace*0.45:-rc.pace*0.15);
     if(x.stam<=0){tg=x.cruise-1.6*(1-gu/130);x.ex=true}
     if(x.d>L-200)tg-=0.15+0.6*(1-pw/100);
-    if(inCorner(x.d))tg-=x.lane*0.03;
+    if(inCorner(x.d))tg-=x.lane*0.03+(50-(+h.nak||50))*0.004;
     tg+=gauss(r)*0.12*(1.3-jk/100)*rc.wet;
     let draft=false;
     for(const y of R){if(y===x)continue;const gap=y.d-x.d;if(gap>0.5&&gap<12)draft=true;
@@ -181,7 +186,7 @@ function step(rc,dt){
     if(draft&&x.d>=x.spurt)tg+=0.25;
     const acc=x.d<120?2.6+pw*0.012:0.9+pw*0.006;
     x.v+=clamp(tg-x.v,-1.2*dt,acc*dt);
-    x.stam-=Math.pow(Math.max(x.v,1)/16.2,3)*(draft?0.93:1)*(1+rc.g*0.03)*(1+(wt(h)-55)*0.015)*dt;
+    x.stam-=Math.pow(Math.max(x.v,1)/16.55,3)*(draft?0.93:1)*(1+rc.g*0.03)*(1+(wt(h)-55)*0.015)*dt;
     const nd=x.d+x.v*dt;
     if(nd>=L){x.t=rc.t+(L-x.d)/Math.max(x.v,1);rc.order.push(x)}
     x.d=nd;
@@ -189,7 +194,7 @@ function step(rc,dt){
     if(clear&&x.tl>0)x.tl-=0.25*dt;
     x.tl=clamp(x.tl,0,15);x.lane+=clamp(x.tl-x.lane,-0.6*dt,0.6*dt);
   }
-  rc.t+=dt;if(rc.order.length===N)rc.done=true;
+  rc.t+=dt;if(rc.t1000===null&&ord[0]&&ord[0].d>=1000)rc.t1000=rc.t;if(rc.order.length===N)rc.done=true;
   return ord;
 }
 
@@ -337,16 +342,17 @@ function loop(ts){
   const vis=el.offsetParent!==null;
   if(rc&&!rc.done){for(let k=0;k<speed*2;k++){ord=step(rc,dt/2);if(rc.done)break}
     if(rc.done)finish();else if(vis){const l=ord[0],rest=L-l.d;
-      q('call').textContent=l.d<60?'スタートしました！':rest<400?`残り${Math.max(0,Math.round(rest/10)*10)}m！ 先頭は${l.h.name}、${ord[1]?ord[1].h.name+'が迫る':''}`:`${SECN[secOf(uAt(Math.min(l.d,L)))]}　先頭は${l.h.name}`;
+      q('call').textContent=l.d<60?'スタートしました！':rest<400?`残り${Math.max(0,Math.round(rest/10)*10)}m！ 先頭は${l.h.name}、${ord[1]?ord[1].h.name+'が迫る':''}`:(rc.t1000!==null&&l.d<1400?`1000m通過 ${rc.t1000.toFixed(1)}秒（${paceName(rc)}）先頭は${l.h.name}`:`${SECN[secOf(uAt(Math.min(l.d,L)))]}　先頭は${l.h.name}`);
       if(Math.floor(ts/300)!==Math.floor((ts-dt*1000)/300))standings()}}
   if(vis)draw(ts/1000);
   requestAnimationFrame(loop);
 }
+const paceName=rc=>rc.pace<-0.15?'スローペース':rc.pace>0.2?'ハイペース':'平均ペース';
 function finish(){
   ord=rc.order.slice();standings();lastRes=ord.map(x=>x.h.no);
   const w=ord[0],t=w.t,m=Math.floor(t/60),s=(t-m*60).toFixed(1).padStart(4,'0');
   const mg=ord[1]?(ord[1].t-w.t)*w.v/2.4:0;
-  q('call').textContent=`${w.h.no} ${w.h.name}が1着！ タイム${m}:${s}　2着と${mg<0.3?'ハナ':mg<0.6?'クビ':mg.toFixed(1)+'馬身'}差`;
+  q('call').textContent=`${w.h.no} ${w.h.name}が1着！ ${paceName(rc)}、タイム${m}:${s}　2着と${mg<0.3?'ハナ':mg<0.6?'クビ':mg.toFixed(1)+'馬身'}差`;
   picksUI();
 }
 function start(again){const F=field();if(!F.list.length)return;if(!again||!seed)seed=Math.floor(Math.random()*1e6)+1;

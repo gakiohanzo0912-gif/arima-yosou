@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>有馬記念 2人予想帳</title>
+<meta name="claude:search" content="有馬記念の予想を2人で出し合う予想アプリ。出走馬の戦績・適性を表やグラフで見比べるデータタブ付き。ドット絵の馬が走るシミュレーションレースのミニゲームも遊べる。出走馬を登録し、それぞれが◎○▲△☆の印と買い目を入力すると、2人の印が並んだ比較表と合算評価が見られる。芝の緑とゴールの白を基調にした競馬新聞風のページ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 競馬場の熱気を、競馬新聞の几帳面さで。
+   IDEA: 2人分の馬柱が並ぶ「予想欄」。印を打てば新聞の予想欄が埋まっていく。
+   PICTURE: 出馬表そのもの。馬番×2人の印グリッドが主役、芝の帯とラチの白線で囲う。
+   COLOUR and TYPE: 芝の深緑 #0f4d2e、ラチの白、印の朱 #e0301e。Dela Gothic One + Zen Kaku Gothic New。
+   LAYOUT: 上に芝帯のタイトル、タブ（予想入力/比較/出走馬）、下は一列の作業面。 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f3,#0b1510);--card:light-dark(#fff,#13231a);--ink:light-dark(#121a15,#e9efe9);--mute:light-dark(#5b665f,#9aa99f);--line:light-dark(#d9ddd5,#26382c);--turf:#0f4d2e;--turf2:#1a6b40;--red:#e0301e;--gold:#c99a1a;--p1:#e0301e;--p2:#1e5fe0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.disp{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400}
+.hero{background:repeating-linear-gradient(90deg,var(--turf) 0 60px,var(--turf2) 60px 120px);color:#fff;padding:clamp(22px,4vw,44px) max(5vw,16px) 0;position:relative}
+.hero:after{content:"";display:block;height:10px;margin:22px calc(-1*max(5vw,16px)) 0;background:repeating-linear-gradient(90deg,#fff 0 46px,#fff 46px 52px,transparent 52px 60px),#fff;border-top:3px solid #fff;border-bottom:3px solid #0b3420}
+.hero h1{font-size:clamp(30px,6vw,50px);line-height:1.05;margin:0;text-wrap:balance}
+.hero p{margin:8px 0 0;opacity:.9}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 60px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tabs button,.btn{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--turf);background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--turf);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.status{font-size:13px;color:var(--mute);margin:0 0 14px}
+.status b{color:var(--ink)}
+.who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.who button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.who button[aria-pressed=true].p1{border-color:var(--p1);background:var(--p1);color:#fff}
+.who button[aria-pressed=true].p2{border-color:var(--p2);background:var(--p2);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{font-size:20px;margin:0 0 12px}
+label.f{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:90px;resize:vertical}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:700}
+.waku{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;font-weight:700;border:1px solid #0003}
+.no{font-family:"Dela Gothic One",sans-serif;font-size:18px;text-align:right;width:42px}
+.marks{display:flex;gap:4px;flex-wrap:wrap}
+.mk{font:inherit;font-size:18px;font-weight:700;width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--mute);cursor:pointer}
+.mk[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.mcell{font-size:22px;font-weight:700;text-align:center;width:64px}
+.c1{color:var(--p1)}.c2{color:var(--p2)}
+.agree{background:light-dark(#fff4cc,#3a3010)}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.bets td input,.bets td select{min-height:40px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 140px}
+.del{font:inherit;width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mute);cursor:pointer}
+.empty{color:var(--mute);padding:18px;text-align:center;border:2px dashed var(--line);border-radius:12px}
+.note{font-size:13px;color:var(--mute)}
+.sum{font-family:"Dela Gothic One",sans-serif;font-size:22px;white-space:nowrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+[hidden]{display:none!important}
+.scroll{overflow-x:auto}
+@media(max-width:600px){
+ table{font-size:14px}.hide-s{display:none}.mcell{width:38px;font-size:20px}
+ .wrap{padding:14px 12px 60px}.card{padding:14px;border-radius:12px}
+ .tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 8px;flex-wrap:nowrap}
+ .tabs button{flex:1;padding:0 6px;font-size:14px}
+ .who button{flex:1}
+ .mt thead,.ft thead{display:none}
+ .mt tr{display:grid;grid-template-columns:30px 34px minmax(0,1fr);gap:4px 8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+ .mt td{border:0;padding:0}.mt .mtd{grid-column:1/-1}
+ .marks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.mk{width:auto;height:46px}
+ .ft tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .ft td{border:0;padding:0}
+ .ft .a-combo,.hz .a-name,.hz .a-jk{grid-column:1/-1}
+ .bets .a-type{grid-row:1;grid-column:1}.bets .a-amt{grid-row:1;grid-column:2}.bets .a-del{grid-row:1;grid-column:3}.bets .a-combo{grid-row:2}
+ .hz tr{grid-template-columns:30px minmax(0,1fr) 44px;align-items:center}
+ .hz .a-no{width:auto!important}
+ .ft td[colspan]{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:no-preference){.mk,.tabs button{transition:background .15s,color .15s}}
+</style>
+<link rel="stylesheet" href="data-tab.css">
+</head>
+<body>
+<header class="hero">
+  <h1>有馬記念 2人予想帳</h1>
+  <p>中山 芝2500m ／ 2人で予想、データで検討、ドット絵レースで占う</p>
+</header>
+<main class="wrap">
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="input" aria-selected="true">予想</button>
+    <button role="tab" data-v="compare" aria-selected="false">比較</button>
+    <button role="tab" data-v="data" aria-selected="false">データ</button>
+    <button role="tab" data-v="race" aria-selected="false">レース</button>
+    <button role="tab" data-v="horses" aria-selected="false">出走馬</button>
+  </nav>
+  <p class="status" id="status">保存先に接続しています…</p>
+
+  <section id="v-input">
+    <div class="who" id="who"></div>
+    <div class="card">
+      <div class="row">
+        <div><label class="f" for="pname">この予想者の名前</label><input id="pname" maxlength="20"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>印を打つ</h2>
+      <p class="note">◎本命・○対抗・▲単穴・☆穴は1頭ずつ、△連下は何頭でも。もう一度押すと外せます。</p>
+      <div id="markTable"></div>
+    </div>
+    <div class="card">
+      <h2>買い目</h2>
+      <div class="scroll"><table class="bets ft"><thead><tr><th>券種</th><th>買い目（例: 3-7-12）</th><th>金額（円）</th><th></th></tr></thead><tbody id="betBody"></tbody></table></div>
+      <div class="row" style="margin-top:12px;justify-content:space-between">
+        <button class="btn" id="addBet" style="flex:0 0 auto">＋ 買い目を追加</button>
+        <div style="flex:0 0 auto;text-align:right">合計 <span class="sum" id="betSum">0円</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>予想メモ</h2>
+      <textarea id="memo" maxlength="2000" placeholder="展開予想や推し理由など"></textarea>
+    </div>
+  </section>
+
+  <section id="v-compare" hidden>
+    <div class="card">
+      <h2>印の比較</h2>
+      <p class="note">2人の印が同じ馬は黄色。合算点は ◎5・○4・▲3・☆2・△1 で数えています。</p>
+      <div class="legend"><span style="--c:var(--p1)" id="lg1"></span><span style="--c:var(--p2)" id="lg2"></span></div>
+      <div id="cmpTable"></div>
+    </div>
+    <div class="grid2" id="cmpBets"></div>
+  </section>
+
+  <section id="v-data" hidden>
+    <div class="card"><h2>出走馬データ</h2><div class="empty">年齢・適性馬場・天候・騎手などを見比べるページを準備中です。</div></div>
+  </section>
+
+  <section id="v-race" hidden>
+    <div class="card"><h2>ドット絵レース</h2><div id="raceMount"><div class="empty">レースを読み込んでいます…</div></div></div>
+  </section>
+
+  <section id="v-horses" hidden>
+    <div class="card">
+      <h2>出走馬</h2>
+      <p class="note">枠順確定後に馬番・馬名・騎手を入れてください。枠は頭数から自動で計算します。年齢や適性などの詳細データは次の版で追加予定です。</p>
+      <div class="scroll"><table class="ft hz"><thead><tr><th>枠</th><th>馬番</th><th>馬名</th><th>騎手</th><th></th></tr></thead><tbody id="horseBody"></tbody></table></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="addHorse" style="flex:0 0 auto">＋ 馬を追加</button>
+        <button class="btn" id="fill16" style="flex:0 0 auto">16頭分の枠を用意</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="firebase-config.js"></script>
+<script src="data-sample-2025.js"></script>
+<script src="data-tab.js"></script>
+<script src="race-tab.js"></script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),.hd-stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>
+{
+const MARKS=['◎','○','▲','☆','△'];
+const PTS={'◎':5,'○':4,'▲':3,'☆':2,'△':1};
+const TYPES=['単勝','複勝','枠連','馬連','ワイド','馬単','3連複','3連単'];
+const WAKU=[['#fff','#111'],['#111','#fff'],['#d92b2b','#fff'],['#1f5fd1','#fff'],['#f2cf1d','#111'],['#2a9a4a','#fff'],['#f08a1c','#111'],['#f19bbf','#111']];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+let horses=[];            // [{no,name,jockey}]
+let P={p1:blank('予想者A'),p2:blank('予想者B')};
+let me='p1', db=null, view='input', dbKind='';
+function blank(n){return {name:n,marks:{},bets:[],memo:''}}
+
+// ---- 保存（共有DB、使えなければこの端末のみ） ----
+const LS='arima2026-v1';
+function local(){try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(e){return null}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({horses,P}))}catch(e){}}
+try{me=localStorage.getItem(LS+'-me')||'p1'}catch(e){}
+const timers={},pending={};
+function save(key){
+  saveLocal();
+  if(!db) return;
+  clearTimeout(timers[key]); pending[key]=true;
+  timers[key]=setTimeout(async()=>{
+    try{
+      const data=key==='horses'?{horses}:{...P[key],updatedAt:Date.now()};
+      await db.doc(key==='horses'?'race/entries':'preds/'+key).set(data);
+      setStatus('共有保存済み');
+    }catch(e){setStatus('保存できませんでした（閲覧のみの権限かもしれません）')}
+    finally{setTimeout(()=>{pending[key]=false},800)}
+  },600);
+}
+function setStatus(t){$('status').innerHTML='<b>'+esc(t)+'</b>'+(db?' ・ 2人の入力はリアルタイムで反映されます':'')}
+
+// ---- 枠計算（JRA方式：頭数が8を超えると外枠から2頭ずつ） ----
+function wakuOf(no){
+  const n=horses.length; if(!n||no<1||no>n) return 0;
+  if(n<=8) return no;
+  const base=Math.floor(n/8), extra=n%8; let c=0;
+  for(let w=1;w<=8;w++){c+=base+(w>8-extra?1:0); if(no<=c) return w}
+  return 8;
+}
+function wakuBadge(no){const w=wakuOf(no); if(!w) return '<span class="waku">-</span>'; const [b,f]=WAKU[w-1]; return `<span class="waku" style="background:${b};color:${f}">${w}</span>`}
+function sorted(){return [...horses].sort((a,b)=>a.no-b.no)}
+function hName(no){const h=horses.find(h=>h.no===no);return h?h.name||'（未入力）':''}
+
+// ---- 予想入力 ----
+function renderWho(){
+  $('who').innerHTML='<span class="note">入力する人：</span>'+['p1','p2'].map(k=>`<button class="${k}" data-k="${k}" aria-pressed="${me===k}">${esc(P[k].name)}</button>`).join('');
+}
+function renderInput(){
+  renderWho();
+  const p=P[me];
+  if(document.activeElement!==$('pname')) $('pname').value=p.name;
+  if(document.activeElement!==$('memo')) $('memo').value=p.memo||'';
+  const hs=sorted();
+  $('markTable').innerHTML=hs.length?`<div class="scroll"><table class="mt"><thead><tr><th>枠</th><th class="no">番</th><th>馬名</th><th>印</th></tr></thead><tbody>${hs.map(h=>{
+    const cur=p.marks[h.no]||'';
+    return `<tr><td>${wakuBadge(h.no)}</td><td class="no">${h.no}</td><td><b>${esc(h.name||'（未入力）')}</b><br><span class="note">${esc(h.jockey||'')}</span></td><td class="mtd"><div class="marks">${MARKS.map(m=>`<button class="mk" data-no="${h.no}" data-m="${m}" aria-pressed="${cur===m}" aria-label="${h.no}番に${m}">${m}</button>`).join('')}</div></td></tr>`}).join('')}</tbody></table></div>`
+    :'<div class="empty">まだ出走馬がいません。「出走馬を登録」タブから入力してください。</div>';
+  if(!$('betBody').contains(document.activeElement)) renderBets();
+}
+function renderBets(){
+  const p=P[me];
+  $('betBody').innerHTML=p.bets.length?p.bets.map((b,i)=>`<tr><td class="a-type"><select data-i="${i}" data-f="type" aria-label="券種">${TYPES.map(t=>`<option${t===b.type?' selected':''}>${t}</option>`).join('')}</select></td><td class="a-combo"><input data-i="${i}" data-f="combo" placeholder="買い目（例: 3-7-12）" value="${esc(b.combo)}" inputmode="text" aria-label="買い目"></td><td class="a-amt"><input data-i="${i}" data-f="amount" value="${esc(b.amount)}" placeholder="金額" inputmode="numeric" aria-label="金額"></td><td class="a-del"><button class="del" data-del="${i}" aria-label="削除">✕</button></td></tr>`).join('')
+    :'<tr><td colspan="4" class="note">買い目はまだありません。</td></tr>';
+  $('betSum').textContent=total(p).toLocaleString()+'円';
+}
+function total(p){return p.bets.reduce((s,b)=>s+(parseInt(String(b.amount).replace(/[^\d]/g,''))||0),0)}
+
+$('who').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;me=b.dataset.k;try{localStorage.setItem(LS+'-me',me)}catch(e){}renderInput()});
+$('pname').addEventListener('input',e=>{P[me].name=e.target.value||(me==='p1'?'予想者A':'予想者B');renderWho();save(me)});
+$('memo').addEventListener('input',e=>{P[me].memo=e.target.value;save(me)});
+$('markTable').addEventListener('click',e=>{
+  const b=e.target.closest('.mk');if(!b)return;
+  const no=+b.dataset.no,m=b.dataset.m,marks={...P[me].marks};
+  if(marks[no]===m) delete marks[no];
+  else{ if(m!=='△') for(const k in marks) if(marks[k]===m) delete marks[k]; marks[no]=m }
+  P[me].marks=marks; renderInput(); save(me);
+});
+$('addBet').addEventListener('click',()=>{P[me].bets=[...P[me].bets,{type:'馬連',combo:'',amount:'100'}];renderBets();save(me)});
+$('betBody').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i;if(isNaN(i))return;P[me].bets=P[me].bets.map((b,j)=>j===i?{...b,[t.dataset.f]:t.value}:b);$('betSum').textContent=total(P[me]).toLocaleString()+'円';save(me)});
+$('betBody').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;P[me].bets=P[me].bets.filter((_,j)=>j!==i);renderBets();save(me)});
+
+// ---- 比較 ----
+function renderCompare(){
+  const a=P.p1,b=P.p2;
+  $('lg1').textContent=a.name;$('lg2').textContent=b.name;
+  const rows=sorted().map(h=>{const m1=a.marks[h.no]||'',m2=b.marks[h.no]||'';return {h,m1,m2,s1:PTS[m1]||0,s2:PTS[m2]||0}});
+  const max=Math.max(1,...rows.map(r=>r.s1+r.s2));
+  const rank=[...rows].sort((x,y)=>(y.s1+y.s2)-(x.s1+x.s2)||x.h.no-y.h.no);
+  $('cmpTable').innerHTML=rows.length?`<div class="scroll"><table><thead><tr><th>枠</th><th class="no">番</th><th>馬名</th><th class="mcell c1">${esc(a.name)}</th><th class="mcell c2">${esc(b.name)}</th><th>合算</th></tr></thead><tbody>${rank.map(r=>`<tr class="${r.m1&&r.m1===r.m2?'agree':''}"><td>${wakuBadge(r.h.no)}</td><td class="no">${r.h.no}</td><td><b>${esc(r.h.name||'（未入力）')}</b><span class="note hide-s"> ${esc(r.h.jockey||'')}</span></td><td class="mcell c1">${r.m1}</td><td class="mcell c2">${r.m2}</td><td style="min-width:90px"><div class="bar" title="${r.s1+r.s2}点"><i style="width:${r.s1/max*100}%;background:var(--p1)"></i><i style="width:${r.s2/max*100}%;background:var(--p2)"></i></div><span class="note">${r.s1+r.s2}点</span></td></tr>`).join('')}</tbody></table></div>`
+    :'<div class="empty">出走馬を登録すると、ここに2人の印が並びます。</div>';
+  $('cmpBets').innerHTML=['p1','p2'].map(k=>{const p=P[k];return `<div class="card"><h2 class="${k==='p1'?'c1':'c2'}">${esc(p.name)}の買い目</h2>${p.bets.length?`<table><tbody>${p.bets.map(x=>`<tr><td>${esc(x.type)}</td><td>${esc(x.combo)}</td><td style="text-align:right;white-space:nowrap">${(parseInt(String(x.amount).replace(/[^\d]/g,''))||0).toLocaleString()}円</td></tr>`).join('')}</tbody></table><p style="text-align:right;margin:10px 0 0">合計 <span class="sum">${total(p).toLocaleString()}円</span></p>`:'<p class="note">まだ買い目がありません。</p>'}${p.memo?`<p class="note" style="white-space:pre-wrap;margin-top:12px">${esc(p.memo)}</p>`:''}</div>`}).join('');
+}
+
+// ---- 出走馬 ----
+function renderHorses(){
+  if($('horseBody').contains(document.activeElement)) return;
+  $('horseBody').innerHTML=horses.length?horses.map((h,i)=>`<tr><td class="a-waku">${wakuBadge(h.no)}</td><td class="a-no" style="width:84px"><input data-i="${i}" data-f="no" value="${h.no}" inputmode="numeric" aria-label="馬番"></td><td class="a-name"><input data-i="${i}" data-f="name" value="${esc(h.name)}" placeholder="馬名" aria-label="馬名"></td><td class="a-jk"><input data-i="${i}" data-f="jockey" value="${esc(h.jockey)}" placeholder="騎手" aria-label="騎手"></td><td class="a-del"><button class="del" data-del="${i}" aria-label="削除">✕</button></td></tr>`).join('')
+    :'<tr><td colspan="5" class="note">まだ登録がありません。</td></tr>';
+}
+$('horseBody').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i;if(isNaN(i))return;horses=horses.map((h,j)=>j===i?{...h,[t.dataset.f]:t.dataset.f==='no'?(parseInt(t.value)||0):t.value}:h);save('horses')});
+$('horseBody').addEventListener('focusout',()=>setTimeout(()=>{renderHorses();},0));
+$('horseBody').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;horses=horses.filter((_,j)=>j!==i);renderHorses();save('horses')});
+$('addHorse').addEventListener('click',()=>{const n=Math.max(0,...horses.map(h=>h.no))+1;horses=[...horses,{no:n,name:'',jockey:''}];renderHorses();save('horses')});
+$('fill16').addEventListener('click',()=>{const have=new Set(horses.map(h=>h.no));const add=[];for(let n=1;n<=16;n++) if(!have.has(n)) add.push({no:n,name:'',jockey:''});horses=[...horses,...add].sort((a,b)=>a.no-b.no);renderHorses();save('horses')});
+
+// ---- タブ ----
+const VIEWS=['input','compare','data','race','horses'];
+function show(v){view=VIEWS.includes(v)?v:'input';document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));VIEWS.forEach(x=>$('v-'+x).hidden=x!==view);render();if(location.hash.slice(1)!==view) history.replaceState(null,'','#'+view)}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+const MODS={}; // 追加タブ用: MODS.data / MODS.race = {render(ctx)}
+if(window.ArimaDataTab) MODS.data=window.ArimaDataTab;
+// レース部品：データタブの horsedata（年齢・性・毛色）を馬名でマージして渡す
+let hdata={};
+const keyOf=name=>'h_'+Array.from(new TextEncoder().encode(String(name).trim())).map(b=>b.toString(16).padStart(2,'0')).join('');
+function raceHorses(){return sorted().filter(h=>String(h.name||'').trim()).map(h=>{const d=hdata[keyOf(h.name)]||{};const o={no:h.no,name:h.name,jockey:h.jockey};
+  if(d.age)o.age=+d.age; if(d.sex)o.sex=d.sex==='せん'?'セ':d.sex; if(d.color)o.coat=d.color; return o})}
+if(window.ArimaRace){try{window.ArimaRace.mount($('raceMount'),{getHorses:raceHorses,getPreds:()=>P})}catch(e){$('raceMount').innerHTML='<div class="empty">レースを読み込めませんでした。</div>'}}
+MODS.race={render(){}};
+function render(){try{window.ArimaRace?.update()}catch(e){}
+  if(view==='input')renderInput();else if(view==='compare')renderCompare();else if(view==='horses')renderHorses();else MODS[view]?.render?.({horses:sorted(),P,db,root:$('v-'+view)})}
+
+// ---- 起動 ----
+const L=local(); if(L){horses=L.horses||[];P={p1:{...blank('予想者A'),...L.P?.p1},p2:{...blank('予想者B'),...L.P?.p2}}}
+show(location.hash.slice(1));
+setStatus('この端末に一時保存中');
+const to=setTimeout(()=>{if(!db) setStatus('共有保存に接続できません。この端末だけに保存しています')},10000);
+// Firebase（Firestore compat）は Claude の db と同じ doc().set / onSnapshot / collection().onSnapshot の形で使える
+const FBV='10.14.1';
+function loadScript(src){return new Promise((ok,ng)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ng;document.head.appendChild(e)})}
+async function firebaseDb(cfg){
+  for(const m of ['app','auth','firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${m}-compat.js`);
+  const fb=window.firebase; if(!fb.apps.length) fb.initializeApp(cfg);
+  await fb.auth().signInAnonymously();
+  return fb.firestore();
+}
+(async()=>{
+  try{
+    let d=null;
+    // GitHub Pages版は Firebase。Claudeアーティファクト内では外部接続が塞がれるので失敗→Claudeの共有保存へ
+    if(window.FIREBASE_CONFIG && !/claude|anthropic/.test(location.hostname)){ try{ d=await firebaseDb(window.FIREBASE_CONFIG); dbKind='Firebase' }catch(e){ d=null } }
+    if(!d){
+      for(let i=0;i<50&&!window.claude;i++) await new Promise(r=>setTimeout(r,100));
+      d=window.claude&&await window.claude.use('db');                           // Claudeアーティファクト版
+    }
+    if(!d){clearTimeout(to);setStatus('共有保存が使えません（サインインが必要です）。この端末だけに保存しています');return}
+    db=d; clearTimeout(to); setStatus('共有保存に接続しました');
+    try{window.ArimaRace?.setDb(db)}catch(e){}
+    db.collection('horsedata').onSnapshot(s=>{const m={};s.docs.forEach(x=>m[x.id]=x.data());hdata=m;try{window.ArimaRace?.update()}catch(e){}},()=>{});
+    const busy=()=>document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    db.doc('race/entries').onSnapshot(s=>{if(s.exists&&!pending.horses){horses=s.data().horses||[];saveLocal();if(!(view==='horses'&&busy()))render()}},()=>setStatus('出走馬の読み込みに失敗しました'));
+    for(const k of ['p1','p2']) db.doc('preds/'+k).onSnapshot(s=>{if(!s.exists||pending[k])return;const d=s.data();P={...P,[k]:{...blank(k==='p1'?'予想者A':'予想者B'),...d}};saveLocal();render()},()=>setStatus('予想の読み込みに失敗しました'));
+  }catch(e){clearTimeout(to);setStatus('共有保存に接続できません。この端末だけに保存しています')}
+})();
+}
+</script>
+</body>
+</html>

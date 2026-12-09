@@ -75,7 +75,7 @@ const HTML=`
 <div class="ar-sec"><h3>1000回走らせた勝率</h3>
   <div class="ar-ctrl" style="margin:0 0 10px"><button data-r="mc">1000回シミュレーション</button><span class="ar-note" data-r="mcst"></span></div>
   <div class="ar-bars" data-r="bars"><span class="ar-note" style="grid-column:1/-1">今の馬場・天候で各馬の勝率（黄）と3着内率（緑）を出します。</span></div></div>
-<div class="ar-sec"><h3>能力値の調整</h3>
+<details class="ar-sec"><summary><b>各馬の能力値を見る</b>（戦績から自動計算。触らなくてOK）</summary>
   <p class="ar-note" data-r="srcnote"></p>
   <label>馬 <select data-r="hsel" style="flex:1"></select></label>
   <div class="ar-ed" data-r="ed"></div>
@@ -91,7 +91,7 @@ const HTML=`
     <li>斤量（3歳56kg・古馬58kg・牝馬−2kg）、騎手力（仕掛けとブレ）、7歳以上のスタミナ低下も反映。</li>
     <li>2025年モードと、出走馬に戦績データがある場合は、戦績から能力値を自動で作ります（騎手力は一律70）。</li>
     <li>係数はすべて仮の設定で、中山2500mのコース形状もおおよそです。</li></ul></details>
-</div>`;
+</details>`;
 
 const STY=['逃げ','先行','差し','追込'];
 const COATS={'鹿毛':['#8a4b24','#4e2812'],'黒鹿毛':['#4a2a18','#24130a'],'青鹿毛':['#2b2220','#120c0b'],'栗毛':['#b5651d','#6e3a0e'],'栃栗毛':['#8c4a1c','#5a2c0c'],'芦毛':['#b9b9b4','#77777a'],'白毛':['#f2f2ee','#b8b8b8']};

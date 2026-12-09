@@ -281,7 +281,7 @@ if(window.ArimaDataTab) MODS.data=window.ArimaDataTab;
 let hdata={};
 const keyOf=name=>'h_'+Array.from(new TextEncoder().encode(String(name).trim())).map(b=>b.toString(16).padStart(2,'0')).join('');
 function raceHorses(){return sorted().filter(h=>String(h.name||'').trim()).map(h=>{const d=hdata[keyOf(h.name)]||{};const o={no:h.no,name:h.name,jockey:h.jockey};
-  if(d.age)o.age=+d.age; if(d.sex)o.sex=d.sex==='せん'?'セ':d.sex; if(d.color)o.coat=d.color; return o})}
+  if(d.age)o.age=+d.age; if(d.sex)o.sex=d.sex==='せん'?'セ':d.sex; if(d.color)o.coat=d.color; if(d.runs)o.runs=d.runs; if(d.pop)o.pop=+d.pop; return o})}
 if(window.ArimaRace){try{window.ArimaRace.mount($('raceMount'),{getHorses:raceHorses,getPreds:()=>P})}catch(e){$('raceMount').innerHTML='<div class="empty">レースを読み込めませんでした。</div>'}}
 MODS.race={render(){}};
 function render(){try{window.ArimaRace?.update()}catch(e){}

@@ -55,6 +55,7 @@ const CSS=`
 @media(max-width:520px){.ar-stand{columns:2}}
 `;
 const HTML=`
+<div class="ar-ctrl" style="margin:0 0 10px"><span class="ar-seg" data-r="mode" role="group" aria-label="走る馬"><button data-m="live" aria-pressed="true">今年の出走馬</button><button data-m="s2025" aria-pressed="false">2025年有馬の16頭</button></span></div>
 <div class="ar-stage">
   <div>
     <div class="ar-screen"><canvas class="ar-cv" data-r="cv" width="384" height="216" aria-label="レース画面"></canvas><div class="ar-call" data-r="call">ゲートイン完了。スタートを押してください</div></div>
@@ -70,7 +71,7 @@ const HTML=`
   </div>
   <div class="ar-board"><h3>コース図</h3><canvas class="ar-mm" data-r="mm" width="200" height="100"></canvas><h3>順位</h3><ol class="ar-stand" data-r="stand"></ol></div>
 </div>
-<div class="ar-sec"><h3>2人の◎の結果</h3><div class="ar-picks" data-r="picks"></div><div class="ar-res" data-r="pres"></div></div>
+<div class="ar-sec"><h3 data-r="pickh">2人の◎の結果</h3><div class="ar-picks" data-r="picks"></div><div class="ar-res" data-r="pres"></div></div>
 <div class="ar-sec"><h3>1000回走らせた勝率</h3>
   <div class="ar-ctrl" style="margin:0 0 10px"><button data-r="mc">1000回シミュレーション</button><span class="ar-note" data-r="mcst"></span></div>
   <div class="ar-bars" data-r="bars"><span class="ar-note" style="grid-column:1/-1">今の馬場・天候で各馬の勝率（黄）と3着内率（緑）を出します。</span></div></div>
@@ -88,6 +89,7 @@ const HTML=`
     <li>ゴール前の急坂（ラスト200m）でパワーが効き、コーナーは外を回るほど距離ロス。</li>
     <li>馬場が重いほど全体が遅くなり、道悪の数値が低い馬は不利、高い馬は有利。雨・雪は展開が荒れやすくなります。</li>
     <li>斤量（3歳56kg・古馬58kg・牝馬−2kg）、騎手力（仕掛けとブレ）、7歳以上のスタミナ低下も反映。</li>
+    <li>2025年モードと、出走馬に戦績データがある場合は、戦績から能力値を自動で作ります（騎手力は一律70）。</li>
     <li>係数はすべて仮の設定で、中山2500mのコース形状もおおよそです。</li></ul></details>
 </div>`;
 
@@ -106,6 +108,37 @@ const wt=h=>(h.age<=3?56:58)-(h.sex==='牝'?2:0);
 function wakuOf(no,n){if(n<=8)return no;const base=Math.floor(n/8),extra=n%8;let c=0;for(let w=1;w<=8;w++){c+=base+(w>8-extra?1:0);if(no<=c)return w}return 8}
 const wk=(no,n)=>WAKU[(wakuOf(no,n)||1)-1];
 
+/* ---------- 戦績から能力値を作る ---------- */
+function parseRuns(txt){
+  return String(txt||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const f=l.split(/[,\t]/).map(x=>x.trim());if(f.length===10)f.splice(6,0,'');
+    const[date,venue,weather,race,field,fin,jockey,kg,course,going,pop]=f;const m=(course||'').match(/(芝|ダ)\D*(\d{3,4})/);
+    return{date,venue:(venue||'').replace(/\d/g,''),race:race||'',field:parseInt(field,10)||0,fin:parseInt(fin,10)||0,surf:m?m[1]:'',dist:m?+m[2]:0,going:going||''}}).filter(r=>r.fin>0);
+}
+const shrink=(raw,n,prior,k)=>prior+(raw-prior)*n/(n+k);
+function derive(h){
+  const R=parseRuns(h.runs).sort((a,b)=>a.date.localeCompare(b.date));if(!R.length)return null;
+  const turf=R.filter(r=>r.surf==='芝'),use=(turf.length>=3?turf:R).slice(-12);
+  const q=r=>r.field>1?1-(r.fin-1)/(r.field-1):(r.fin<=3?0.8:0.4);
+  const cls=r=>/\(G1|\(GI\)|\(Jpn1/.test(r.race)?1:/\(G(II|III|2|3)|Jpn[23]/.test(r.race)?0.85:/\(L\)|S$|S\(|賞$|杯$|特別|C$/.test(r.race)?0.72:0.55;
+  const avg=(a,f)=>a.length?a.reduce((t,r)=>t+f(r),0)/a.length:null;
+  const all=avg(use,r=>q(r)*cls(r)),n=use.length;
+  const sub=(fn)=>{const a=use.filter(fn);return{v:avg(a,r=>q(r)*cls(r)),n:a.length}};
+  const rel=(o,sc)=>o.n?shrink(50+(o.v-all)*sc,o.n,50,3):50;
+  const lg=sub(r=>r.dist>=2400),sh=sub(r=>r.dist&&r.dist<=1800),slope=sub(r=>/中山|阪神/.test(r.venue)),big=sub(r=>/東京|京都|新潟/.test(r.venue));
+  const wet=sub(r=>/稍|重|不/.test(r.going)),fins=use.map(r=>q(r)),mean=fins.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(fins.reduce((a,b)=>a+(b-mean)**2,0)/n);
+  const pop=+h.pop||0,mk=pop?(1-(pop-1)/15):0.5;
+  const o={
+    spd:Math.round(clamp(50+all*42+mk*10,40,98)),
+    sta:Math.round(clamp(rel(lg,70)+20+(lg.n/n)*12+(sh.n/n>0.5?-10:0),35,98)),
+    pow:Math.round(clamp(rel(slope,70)+22,35,98)),
+    kick:Math.round(clamp(rel(big,70)+14+all*16,35,98)),
+    guts:Math.round(clamp(92-sd*70,40,95)),
+    mud:Math.round(clamp(wet.n?shrink(50+(wet.v-all)*120,wet.n,50,2):50,15,95)),
+    jk:70};
+  const p=String(h.res&&h.res.pass||'').split('-').map(Number).filter(x=>x>0);
+  if(p.length){const first=(p[0]+(p[1]||p[0]))/2,N=+h.field||16;o.style=first<=1.5?0:first<=N*0.35?1:first<=N*0.7?2:3}
+  return o;
+}
 /* ---------- course & simulation ---------- */
 const L=2500,LAP=1667,FIN=0.2;
 const uAt=d=>(((FIN-(L-d)/LAP)%1)+1)%1;
@@ -221,12 +254,18 @@ function minimap(){
 }
 
 /* ---------- data ---------- */
+let mode='live',ov25={};
+function s2025(){return window.ARIMA_S2025&&Array.isArray(window.ARIMA_S2025.horses)?window.ARIMA_S2025:null}
 function field(){
+  if(mode==='s2025'&&s2025()){const S=s2025(),N=S.horses.length;
+    const list=S.horses.map(h=>{const d=derive({...h,field:N})||{};return{...DEF,...d,...(ov25[h.no]||{}),no:h.no,name:h.name,jockey:h.jockey||'',age:+h.age||4,sex:h.sex==='せん'?'セ':(h.sex||'牡'),coat:COATS[h.color]?h.color:'鹿毛',res:h.res,pop:h.pop}}).sort((a,b)=>a.no-b.no);
+    return{list,demo:false,s25:true,missing:0}}
   const src=(opt.getHorses&&opt.getHorses())||[];
   const real=src.filter(h=>h&&h.no>0).sort((a,b)=>a.no-b.no);
   const demo=!real.length;
   const list=demo?DEMO:real.map(h=>{const s=sim.stats[h.no]||{};const o={...DEF};
     ['age','sex','coat'].forEach(k=>{if(h[k]!=null&&h[k]!=='')o[k]=h[k]});
+    if(h.runs&&!sim.stats[h.no]){const d=derive(h);if(d)Object.assign(o,d)}
     Object.assign(o,s);return{...o,no:h.no,name:h.name||('（'+h.no+'番）'),jockey:h.jockey||''}});
   return{list,demo,missing:demo?0:real.filter(h=>!sim.stats[h.no]).length};
 }
@@ -247,6 +286,12 @@ function standings(){
 }
 function picksUI(){
   const F=field(),P=preds();
+  if(F.s25){const act=F.list.filter(h=>h.res).sort((a,b)=>a.res.fin-b.res.fin);
+    q('picks').innerHTML=`<div class="ar-note">2025年の実際の結果：${act.slice(0,3).map(h=>`${h.res.fin}着 ${h.no} ${esc(h.name)}`).join('、')}</div>`;
+    let t='';if(lastRes)t=`<div>シミュの1〜3着：${lastRes.slice(0,3).map(no=>{const h=F.list.find(x=>x.no===no);return`${no} ${esc(h.name)}（実際${h.res?h.res.fin+'着':'－'}）`}).join('、')}</div>`;
+    else if(mcRes){const i=F.list.findIndex(h=>h.res&&h.res.fin===1),j=[...F.list.keys()].sort((a,b)=>mcRes.win[b]-mcRes.win[a]);
+      t=`<div>実際の勝ち馬 ${esc(F.list[i].name)} のシミュ勝率：${(mcRes.win[i]/mcRes.T*100).toFixed(1)}%（${j.indexOf(i)+1}番目）</div>`}
+    q('pres').innerHTML=t;return}
   q('picks').innerHTML=P.map(p=>{const h=F.list.find(x=>x.no===p.pick);return`<div class="ar-pick"><i style="background:${p.col}"></i>${esc(p.name)}の◎　${h?`${h.no} ${esc(h.name)}`:'<span class="ar-note">まだ◎がありません（「予想」タブで印を打てます）</span>'}</div>`}).join('');
   let t='';
   if(lastRes)t=P.map(p=>{const pos=lastRes.indexOf(p.pick)+1;return`<div style="color:${p.col}">${esc(p.name)}：${pos?pos+'着'+(pos===1?'　的中！':''):'－'}</div>`}).join('');
@@ -255,19 +300,23 @@ function picksUI(){
 }
 function editor(){
   const F=field(),L2=F.list;
-  q('srcnote').textContent=F.demo?'出走馬がまだ登録されていないので、架空のサンプル16頭で走ります。「出走馬」タブで登録すると自動で入れ替わります。':
+  q('srcnote').textContent=F.s25?'2025年の出走馬16頭。能力値は各馬の戦績（着順・レースの格・距離・コース・馬場）と当日の人気から自動で作り、脚質だけは当日の通過順から決めています。スライダーの変更はこの端末だけで、共有されません。':F.demo?'出走馬がまだ登録されていないので、架空のサンプル16頭で走ります。「出走馬」タブで登録すると自動で入れ替わります。':
     `出走馬${L2.length}頭。${F.missing?`${F.missing}頭は能力値が未入力のため仮の値（全項目70前後）で走ります。`:'全頭の能力値が入っています。'}能力値の数字は仮のもので、2人で共有されます。`;
   if(!L2.some(h=>h.no===selNo))selNo=L2[0]?L2[0].no:1;
   q('hsel').innerHTML=L2.map(h=>`<option value="${h.no}"${h.no===selNo?' selected':''}>${h.no} ${esc(h.name)}</option>`).join('');
   const h=L2.find(x=>x.no===selNo);if(!h){q('ed').innerHTML='';return}
-  const dis=F.demo?' disabled':'';
+  const dis=F.demo?' disabled':'';const ro25=F.s25;
   const sel=(k,lab,opts)=>`<label>${lab} <select data-k="${k}"${dis} style="flex:1">${opts.map(([v,t])=>`<option value="${esc(v)}"${String(h[k])===String(v)?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
   q('ed').innerHTML=sel('style','脚質',STY.map((s,i)=>[i,s]))+sel('sex','性別',[['牡','牡'],['牝','牝'],['セ','セン']])+
     `<label>年齢 <input type="number" min="2" max="12" data-k="age" value="${esc(h.age)}"${dis} style="width:5em"> 歳　斤量${wt(h)}kg</label>`+sel('coat','毛色',Object.keys(COATS).map(c=>[c,c]))+
     NUMK.map(([k,lab])=>`<div class="ar-sl"><span>${lab}</span><input type="range" min="0" max="100" data-k="${k}" value="${esc(h[k])}"${dis} aria-label="${lab}"><output>${esc(h[k])}</output></div>`).join('');
+  if(ro25)q('ed').querySelectorAll('[data-k=sex],[data-k=age],[data-k=coat]').forEach(x=>x.disabled=true);
   q('json').value=JSON.stringify(L2.map(h=>({no:h.no,name:h.name,age:h.age,sex:h.sex,coat:h.coat,style:h.style,spd:h.spd,sta:h.sta,pow:h.pow,kick:h.kick,guts:h.guts,mud:h.mud,jk:h.jk})));
 }
-function update(){if(!mounted)return;if(!rc)standings();picksUI();
+function update(){if(!mounted)return;
+  q('pickh').textContent=mode==='s2025'?'実際の結果と比べる':'2人の◎の結果';
+  q('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+  q('mode').hidden=!s2025();if(!rc)standings();picksUI();
   const a=document.activeElement;if(!(a&&el.contains(a)&&a.closest('[data-r=ed]')))editor();
   q('gnd').selectedIndex=sim.ground;q('wx').selectedIndex=sim.weather}
 
@@ -317,7 +366,8 @@ function showMC(F){
   q('mcst').textContent=`馬場${['良','稍重','重','不良'][sim.ground]}・${['晴','曇','雨','雪'][sim.weather]}で${T}回`;
   picksUI();
 }
-function setStat(k,v){const F=field();if(F.demo)return;const h=F.list.find(x=>x.no===selNo);if(!h)return;
+function setStat(k,v){const F=field();if(F.demo)return;
+  if(F.s25){ov25={...ov25,[selNo]:{...(ov25[selNo]||{}),[k]:v}};rc=null;mcRes=null;return}const h=F.list.find(x=>x.no===selNo);if(!h)return;
   const cur=sim.stats[selNo]||{};const base={};['style','sex','age','coat',...NUMK.map(a=>a[0])].forEach(x=>base[x]=h[x]);
   sim.stats={...sim.stats,[selNo]:{...base,...cur,[k]:v}};rc=null;mcRes=null;save()}
 
@@ -330,6 +380,9 @@ function mount(target,o){
   W=(el.clientWidth||innerWidth)<560?256:384;
   const cv=q('cv');cv.width=W;cx=cv.getContext('2d');mx=q('mm').getContext('2d');
   loadLocal();
+  q('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;rc=null;ord=[];lastRes=null;mcRes=null;
+    q('bars').innerHTML='<span class="ar-note" style="grid-column:1/-1">今の馬場・天候で各馬の勝率（黄）と3着内率（緑）を出します。</span>';q('mcst').textContent='';
+    q('call').textContent=mode==='s2025'?'2025年有馬記念の16頭がゲートイン。スタートを押してください':'ゲートイン完了。スタートを押してください';update()};
   q('start').onclick=()=>start(false);
   q('replay').onclick=()=>start(true);
   q('spd').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;q('spd').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
@@ -342,15 +395,15 @@ function mount(target,o){
   q('ed').addEventListener('change',e=>{const t=e.target,k=t.dataset.k;if(!k||t.type==='range')return;
     let v=t.value;if(k==='age')v=clamp(+v||4,2,12);if(k==='style')v=+v;setStat(k,v);editor()});
   q('copy').onclick=async()=>{try{await navigator.clipboard.writeText(q('json').value);q('jst').textContent='コピーしました'}catch(e){q('json').select();q('jst').textContent='選択しました。手動でコピーしてください'}};
-  q('load').onclick=()=>{try{const a=JSON.parse(q('json').value);if(!Array.isArray(a))throw 0;const F=field();if(F.demo)throw 1;
+  q('load').onclick=()=>{try{const a=JSON.parse(q('json').value);if(!Array.isArray(a))throw 0;const F=field();if(F.demo||F.s25)throw 1;
       const st={...sim.stats};let n=0;
       a.forEach(o=>{const no=+o.no;if(!F.list.some(h=>h.no===no))return;const s={};
         s.style=clamp(+o.style|0,0,3);s.sex=['牡','牝','セ'].includes(o.sex)?o.sex:'牡';s.age=clamp(+o.age||4,2,12);s.coat=COATS[o.coat]?o.coat:'鹿毛';
         NUMK.forEach(([k])=>s[k]=clamp(+o[k]||50,0,100));st[no]=s;n++});
       sim.stats=st;rc=null;mcRes=null;save();update();q('jst').textContent=`${n}頭分を読み込みました`}
-    catch(e){q('jst').textContent=e===1?'出走馬を登録してから読み込んでください':'読み込めませんでした。JSONの形を確認してください'}};
+    catch(e){q('jst').textContent=e===1?(mode==='s2025'?'2025年モードでは読み込めません':'出走馬を登録してから読み込んでください'):'読み込めませんでした。JSONの形を確認してください'}};
   if(opt.db)setDb(opt.db);
   mounted=true;update();requestAnimationFrame(loop);
 }
-window.ArimaRace={mount,update,setDb};
+window.ArimaRace={mount,update,setDb,derive,_t:{makeRace,step,field,setMode:m=>{mode=m}}};
 })();

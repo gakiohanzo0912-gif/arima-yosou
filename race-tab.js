@@ -101,8 +101,8 @@ const HTML=`
 </div>
 <div class="ar-sec"><h3 data-r="pickh">2人の◎の結果</h3><div class="ar-picks" data-r="picks"></div><div class="ar-res" data-r="pres"></div></div>
 <div class="ar-sec"><h3>仮想オッズと馬券</h3>
-  <p class="ar-note" data-r="onote">各馬の戦績から作った能力・馬場・天候・当日の状態を入れて600回走らせ、その勝率からオッズを出しています。状態は ◎好調・○上向き・－普通・△いまひとつ・×不安。所持金はこの端末に保存され、下の「所持金を変える」で自由に設定できます。</p>
-  <div class="ar-ctrl" style="margin:0 0 8px"><button data-r="newcard">状態を引き直す（新しいレース）</button><span class="ar-note" data-r="ost"></span></div>
+  <p class="ar-note" data-r="onote">各馬の戦績から作った能力・馬場・天候・当日の状態を入れて600回走らせ、その勝率からオッズを出しています。状態（◎好調・○上向き・－普通・△いまひとつ・×不安）は、近走の内容、前走からの間隔、馬場との相性、騎手との相性から評価した固定の値で、オッズも固定です（馬場を変えると道悪の相性だけ見直します）。所持金はこの端末に保存され、下の「所持金を変える」で自由に設定できます。</p>
+  <div class="ar-ctrl" style="margin:0 0 8px"><span class="ar-note" data-r="ost"></span></div>
   <div class="ar-scroll"><table class="ar-otbl"><thead><tr><th>番</th><th>馬名・状態</th><th>勝率</th><th>単勝</th><th>複勝</th></tr></thead><tbody data-r="odds"></tbody></table></div>
   <div class="ar-bet">
     <div class="ar-who" data-r="who"></div>
@@ -133,7 +133,7 @@ const HTML=`
     <li>馬場が重いほど全体が遅くなり、道悪の数値が低い馬は不利、高い馬は有利。雨・雪は展開が荒れやすくなります。</li>
     <li>斤量（3歳56kg・古馬58kg・牝馬−2kg）、騎手力（仕掛けとブレ）、7歳以上のスタミナ低下も反映。</li>
     <li>2025年モードと、出走馬に戦績データがある場合は、戦績から能力値を自動で作ります（騎手力は一律70）。</li>
-    <li>状態（◎好調〜×不安）はレースごとに引き直し。好調ほど少し速く走ります。オッズは勝率から計算した仮想のもので、馬連・馬単・ワイド・3連系は単勝の勝率から組み合わせの確率を推定しています（控除率 単複20%・馬連ワイド22.5%・馬単3連複25%・3連単27.5%）。</li>
+    <li>状態（◎好調〜×不安）は戦績から固定で評価（近走が通算より良いか、前走の着順、前走からの間隔、道悪の得意不得意、予定騎手での成績）。好調ほど少し速く走ります。オッズは勝率から計算した仮想のもので、馬連・馬単・ワイド・3連系は単勝の勝率から組み合わせの確率を推定しています（控除率 単複20%・馬連ワイド22.5%・馬単3連複25%・3連単27.5%）。</li>
     <li>係数はすべて仮の設定で、中山2500mのコース形状もおおよそです。</li></ul></details>
 </details>`;
 
@@ -156,7 +156,7 @@ const wk=(no,n)=>WAKU[(wakuOf(no,n)||1)-1];
 function parseRuns(txt){
   return String(txt||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const f=l.split(/[,\t]/).map(x=>x.trim());if(f.length===10)f.splice(6,0,'');
     const[date,venue,weather,race,field,fin,jockey,kg,course,going,pop]=f;const m=(course||'').match(/(芝|ダ)\D*(\d{3,4})/);
-    return{date,venue:(venue||'').replace(/\d/g,''),race:race||'',field:parseInt(field,10)||0,fin:parseInt(fin,10)||0,surf:m?m[1]:'',dist:m?+m[2]:0,going:going||''}}).filter(r=>r.fin>0);
+    return{date,jockey:(jockey||'').replace(/\s/g,''),venue:(venue||'').replace(/\d/g,''),race:race||'',field:parseInt(field,10)||0,fin:parseInt(fin,10)||0,surf:m?m[1]:'',dist:m?+m[2]:0,going:going||''}}).filter(r=>r.fin>0);
 }
 const shrink=(raw,n,prior,k)=>prior+(raw-prior)*n/(n+k);
 function derive(h){
@@ -308,7 +308,7 @@ function s2025(){return srcOf('s2025')}
 function field(){
   const S=srcOf(mode);
   if(mode!=='live'&&S){const N=S.horses.length,ov=ov25[mode]||{};
-    const list=S.horses.map(h=>{const d=derive({...h,field:N})||{};if(h.style!=null)d.style=+h.style;return{...DEF,...d,...(ov[h.no]||{}),no:h.no,name:h.name,jockey:h.jockey||'',age:+h.age||4,sex:h.sex==='せん'?'セ':(h.sex||'牡'),coat:COATS[h.color]?h.color:'鹿毛',res:h.res,pop:h.pop}}).sort((a,b)=>a.no-b.no);
+    const list=S.horses.map(h=>{const d=derive({...h,field:N})||{};if(h.style!=null)d.style=+h.style;return{...DEF,...d,...(ov[h.no]||{}),no:h.no,name:h.name,jockey:h.jockey||'',age:+h.age||4,sex:h.sex==='せん'?'セ':(h.sex||'牡'),coat:COATS[h.color]?h.color:'鹿毛',res:h.res,pop:h.pop,runs:h.runs}}).sort((a,b)=>a.no-b.no);
     return{list,demo:false,fixed:true,s25:mode==='s2025',p26:mode==='p2026',meta:S.meta||{},missing:0}}
   const src=(opt.getHorses&&opt.getHorses())||[];
   const real=src.filter(h=>h&&h.no>0).sort((a,b)=>a.no-b.no);
@@ -316,7 +316,7 @@ function field(){
   const list=demo?DEMO:real.map(h=>{const s=sim.stats[h.no]||{};const o={...DEF};
     ['age','sex','coat'].forEach(k=>{if(h[k]!=null&&h[k]!=='')o[k]=h[k]});
     if(h.runs&&!sim.stats[h.no]){const d=derive(h);if(d)Object.assign(o,d)}
-    Object.assign(o,s);return{...o,no:h.no,name:h.name||('（'+h.no+'番）'),jockey:h.jockey||''}});
+    Object.assign(o,s);return{...o,no:h.no,name:h.name||('（'+h.no+'番）'),jockey:h.jockey||'',runs:h.runs}});
   return{list,demo,missing:demo?0:real.filter(h=>!sim.stats[h.no]).length};
 }
 function preds2(){const p=(opt.getPreds&&opt.getPreds())||{},H=(opt.getHorses&&opt.getHorses())||[];return['p1','p2'].map(k=>{const d=p[k]||{};const no=Object.entries(d.marks||{}).find(([,m])=>m==='◎');const h=no&&H.find(x=>x.no===+no[0]);return h?h.name:null})}
@@ -417,12 +417,28 @@ const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円';
 function fkey(F){return mode+'|'+F.list.map(h=>h.no+h.name).join(',')}
 function ensureCard(){const F=field();if(!F.list.length)return;const k=fkey(F);
   if(!card||card.key!==k){newCard(F);return}
-  const ok=sim.ground+'|'+sim.weather;if(card.ok!==ok&&card.job==null)computeOdds(F)}
-function newCard(F){F=F||field();const sd=Math.floor(Math.random()*1e6)+1,r=rng(sd),cond={};
-  F.list.forEach(h=>{const x=gauss(r);cond[h.no]=x<-1.4?-2:x<-0.55?-1:x<0.55?0:x<1.4?1:2});
-  card={key:fkey(F),cond,ok:null,p:null,p3:null,job:null};bets=[];pick=[];rc=null;lastRes=null;q('payout').textContent='';computeOdds(F)}
+  const ok=sim.ground+'|'+sim.weather;if(card.ok!==ok&&card.job==null){F.list.forEach(h=>{const e=evalCond(h,F);card.cond[h.no]=e.lv;card.why[h.no]=e.why});computeOdds(F)}}
+function evalCond(h,F){
+  const R=parseRuns(h.runs).sort((a,b)=>a.date.localeCompare(b.date));if(!R.length)return{lv:0,why:['戦績データなし']};
+  const q=r=>(r.field>1?1-(r.fin-1)/(r.field-1):(r.fin<=3?0.8:0.4))*(/\(G1|\(GI\)|\(Jpn1/.test(r.race)?1:/\(G(II|III|2|3)|Jpn[23]/.test(r.race)?0.85:0.7);
+  const avg=a=>a.reduce((t,r)=>t+q(r),0)/a.length,why=[];let sc=0;
+  const all=avg(R),rec=R.slice(-3),d=avg(rec)-all;
+  if(R.length>=4){if(d>=0.12){sc+=1;why.push('近走上昇')}else if(d<=-0.12){sc-=1;why.push('近走不振')}}
+  const last=R[R.length-1];if(last.fin<=3&&/\(G/.test(last.race)){sc+=0.5;why.push('前走好走')}else if(last.field>1&&last.fin>last.field*0.6){if(last.dist>=3000)why.push('前走は長距離で度外視');else{sc-=0.5;why.push('前走大敗')}}
+  const day=s=>{const m=String(s||'').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);return m?Date.UTC(+m[1],m[2]-1,+m[3]):NaN};
+  const gap=(day((F.meta&&F.meta.date)||'2026-12-27')-day(last.date))/864e5;
+  if(gap>0){if(gap<=20){sc-=0.5;why.push('間隔が詰まる')}else if(gap>=120){sc-=1;why.push('休み明け')}else if(gap>=25&&gap<=63){sc+=0.25}}
+  if(sim.ground>=2){if(h.mud>=65){sc+=1;why.push('道悪巧者')}else if(h.mud<=35){sc-=1;why.push('道悪は苦手')}}
+  const jk=String(h.jockey||'').replace(/\s/g,''),key=jk.replace(/^[A-Z]\./,'');
+  if(key){const rides=R.filter(r=>r.jockey&&(r.jockey===jk||r.jockey.endsWith(key)||key.startsWith(r.jockey)));
+    if(rides.length>=2){const dj=avg(rides)-all;if(dj>=0.08){sc+=1;why.push('騎手と好相性')}else if(dj<=-0.08&&rides.length>=3){sc-=0.5;why.push('騎手と相性いまひとつ')}else why.push('騎手は継続')}
+    else if(!rides.length&&R.some(r=>r.jockey)){sc-=0.25;why.push('初コンビ')}}
+  return{lv:clamp(Math.round(sc),-2,2)||0,why:why.length?why:['特記なし']}}
+function newCard(F){F=F||field();const cond={},why={};
+  F.list.forEach(h=>{const e=evalCond(h,F);cond[h.no]=e.lv;why[h.no]=e.why});
+  card={key:fkey(F),cond,why,ok:null,p:null,p3:null,job:null};bets=[];pick=[];rc=null;lastRes=null;q('payout').textContent='';computeOdds(F)}
 function computeOdds(F){const N=F.list.length,win=Array(N).fill(0),top3=Array(N).fill(0),T=600,ok=sim.ground+'|'+sim.weather,job=++mcJob;let k=0;card.job=job;
-  const base=Math.floor(Math.random()*1e5);
+  const base=777;
   const chunk=()=>{if(job!==mcJob||!card||card.job!==job)return;
     for(let j=0;j<40&&k<T;j++,k++){const r=makeRace(F.list,sim.ground,sim.weather,base+k*7919+13,card.cond);let n=0;while(!r.done&&n++<3000)step(r,0.25);
       r.order.forEach((x,p)=>{if(p===0)win[x.i]++;if(p<3)top3[x.i]++})}
@@ -448,7 +464,7 @@ function oddsOf(type,sel){if(!card||!card.p)return null;const pr=probOf(type,sel
 function oddsUI(){const F=field(),N=F.list.length,tb=q('odds');if(!card){tb.innerHTML='';return}
   tb.innerHTML=F.list.map(h=>{const[wc,tc]=wk(h.no,N),c=CONDN[card.cond[h.no]];
     const w=card.p?oddsOf('単勝',[h.no]):null,pl=card.p?oddsOf('複勝',[h.no]):null;
-    return`<tr><td><span class="ar-wk" style="background:${wc};color:${tc}">${h.no}</span></td><td>${esc(h.name)} <span class="ar-cd ${c[2]}" title="${c[1]}">${c[0]}</span><br><span class="ar-note">${esc(h.jockey||'')}${h.jockey?'・':''}${STY[h.style|0]}</span></td><td>${card.p?(card.p[h.no]*100).toFixed(1)+'%':'…'}</td><td><b class="ar-o">${w!=null?w.toFixed(1):'…'}</b></td><td>${pl!=null?pl.toFixed(1):'…'}</td></tr>`}).join('')}
+    return`<tr><td><span class="ar-wk" style="background:${wc};color:${tc}">${h.no}</span></td><td>${esc(h.name)} <span class="ar-cd ${c[2]}" title="${c[1]}">${c[0]}</span><br><span class="ar-note">${esc(h.jockey||'')}${h.jockey?'・':''}${STY[h.style|0]}<br>${c[1]}${(card.why[h.no]||[]).length?'：'+esc(card.why[h.no].join('・')):''}</span></td><td>${card.p?(card.p[h.no]*100).toFixed(1)+'%':'…'}</td><td><b class="ar-o">${w!=null?w.toFixed(1):'…'}</b></td><td>${pl!=null?pl.toFixed(1):'…'}</td></tr>`}).join('')}
 function names(){const P=preds();return{p1:P[0].name,p2:P[1].name}}
 function betUI(){const F=field();if(!F.list.length)return;const nm=names(),locked=rc&&!rc.done;
   q('who').innerHTML=['p1','p2'].map((k,i)=>`<button class="w${i+1}" data-w="${k}" aria-pressed="${who===k}">${esc(nm[k])}　${yen(wal[k])}</button>`).join('');
@@ -489,8 +505,7 @@ function mount(target,o){
   q('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;rc=null;ord=[];lastRes=null;mcRes=null;
     card=null;bets.forEach(b=>wal[b.w]+=b.amt);bets=[];pick=[];saveW();q('payout').textContent='';
     q('call').textContent=mode==='s2025'?'2025年有馬記念の16頭がゲートイン。スタートを押してください':mode==='p2026'?'2026年の予想メンバー16頭がゲートイン。スタートを押してください':'ゲートイン完了。スタートを押してください';update()};
-  q('newcard').onclick=()=>{if(rc&&!rc.done)return;bets.forEach(b=>wal[b.w]+=b.amt);saveW();newCard();betUI()};
-  q('who').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;who=b.dataset.w;betUI()};
+    q('who').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;who=b.dataset.w;betUI()};
   q('btype').onchange=()=>{pick=[];betUI()};q('amt').onchange=betUI;
   q('chips').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n,need=BT[q('btype').value][0],k=pick.indexOf(n);
     if(k>=0)pick.splice(k,1);else{if(pick.length>=need)pick.shift();pick.push(n)}betUI()};

@@ -9,6 +9,8 @@
 (function(){
 'use strict';
 const S2025=window.ARIMA_S2025||{meta:{},horses:[]};
+const P2026=()=>window.ARIMA_P2026&&Array.isArray(window.ARIMA_P2026.horses)?window.ARIMA_P2026:null;
+const SET=()=>mode==='s2025'?S2025:mode==='p2026'?P2026():null; // 見るだけのデータ
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const keyOf=name=>'h_'+Array.from(new TextEncoder().encode(String(name).trim())).map(b=>b.toString(16).padStart(2,'0')).join('');
 
@@ -65,7 +67,7 @@ const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({details,cond}))
 const curCond=()=>mode==='s2025'?{weather:S2025.meta.weather||'晴',going:S2025.meta.going||'良'}:cond;
 function horses(){
   let list;
-  if(mode==='s2025')list=S2025.horses.map(h=>({...h}));
+  if(SET())list=SET().horses.map(h=>({...h}));
   else{const ent=(ctx.horses||[]).filter(e=>e&&String(e.name||'').trim());const n=(ctx.horses||[]).length;
     list=ent.map(e=>({...(details[keyOf(e.name)]||{}),no:e.no,name:String(e.name).trim(),jockey:e.jockey||'',waku:wakuOf(e.no,n)}))}
   return list.map(h=>({...h,R:parseRuns(h.runs).sort((a,b)=>a.date.localeCompare(b.date))})).sort((a,b)=>(a.no||99)-(b.no||99));
@@ -74,17 +76,18 @@ function horses(){
 // ---------- 画面 ----------
 function shell(H){
   const c=curCond();
-  const subTxt=mode==='s2025'?'2025年 第70回有馬記念（12月28日・晴・良）の16頭で表示中':`今年の出走馬 ${H.length}頭 ・ ${dbState==='db'?'詳細データは2人で共有':'詳細データはこの端末に保存'}`;
+  const subTxt=mode==='s2025'?'2025年 第70回有馬記念（12月28日・晴・良）の16頭で表示中':mode==='p2026'?`2026年の予想メンバー ${H.length}頭（出走確定前の予想。騎手は予想、馬番は仮）`:`今年の出走馬 ${H.length}頭 ・ ${dbState==='db'?'詳細データは2人で共有':'詳細データはこの端末に保存'}`;
   return `<div class="hd-head"><h2>出走馬データ</h2><p class="hd-sub">${esc(subTxt)}</p>
-   <div class="hd-yr"><button data-hd-y="live" aria-pressed="${mode==='live'}">今年</button><button data-hd-y="s2025" aria-pressed="${mode==='s2025'}">2025年サンプル</button></div>
+   <div class="hd-yr"><button data-hd-y="live" aria-pressed="${mode==='live'}">今年</button>${P2026()?`<button data-hd-y="p2026" aria-pressed="${mode==='p2026'}">2026年予想メンバー</button>`:''}<button data-hd-y="s2025" aria-pressed="${mode==='s2025'}">2025年サンプル</button></div>
    <div class="hd-cond"><label>コース<input value="中山芝2500 右" readonly></label>
     <label>天候<select data-hd-c="weather"${mode==='s2025'?' disabled':''}>${['晴','曇','雨'].map(v=>`<option${v===c.weather?' selected':''}>${v}</option>`).join('')}</select></label>
     <label>馬場<select data-hd-c="going"${mode==='s2025'?' disabled':''}>${['良','稍重','重','不良'].map(v=>`<option${v===c.going?' selected':''}>${v}</option>`).join('')}</select></label></div></div>
   <div class="hd-sub-tabs" role="tablist">${[['list','一覧'],['heat','適性表'],['horse','馬ごと'],['edit','入力']].map(([k,l])=>`<button role="tab" data-hd-t="${k}" aria-selected="${sub===k}">${l}</button>`).join('')}</div>
   <div id="hd-body">${sub==='list'?vList(H):sub==='heat'?vHeat(H):sub==='horse'?vHorse(H):vEdit(H)}</div>
+  ${mode==='p2026'?`<p class="hd-note">予想メンバーは、ファン投票の中間発表と想定記事（2026年12月6〜9日時点）からの予想です。騎手は予想、馬番・枠は仮。戦績はYahoo!スポーツ競馬・JRA資料・結果記事からの転記で、海外馬などは主要レースのみです。天候・馬場が空欄の戦績は適性表の該当列に入りません。</p>`:''}
   ${mode==='s2025'?`<p class="hd-note">サンプルの出典：<a href="https://www.jra.go.jp/datafile/seiseki/g1/arima/result/arima2025.html">JRA 有馬記念2025 成績</a>、netkeiba・m-jockeyの各馬戦績（2025年12月27日以前の出走）。空欄は未取得。メルボルンC・インターナショナルSは頭数・馬場が未取得。</p>`:''}`;
 }
-function emptyMsg(){return `<div class="hd-empty"><p><b>今年の出走馬がまだありません。</b><br>「出走馬」タブで馬番・馬名・騎手を入れると、ここに並びます。詳細は「入力」で追加できます。</p><div class="hd-bar" style="justify-content:center"><button data-hd-y="s2025">2025年サンプルで試す</button></div></div>`}
+function emptyMsg(){return `<div class="hd-empty"><p><b>今年の出走馬がまだありません。</b><br>「出走馬」タブで馬番・馬名・騎手を入れると、ここに並びます。詳細は「入力」で追加できます。</p><div class="hd-bar" style="justify-content:center">${P2026()?`<button data-hd-y="p2026">2026年予想メンバーを見る</button>`:''}<button data-hd-y="s2025">2025年サンプルで試す</button></div></div>`}
 function vList(H){
   if(!H.length)return emptyMsg();
   const c=curCond();H.forEach(h=>{h.F=fit(h,c);h.T=rec(h.R)});
@@ -147,7 +150,7 @@ function drawTrend(){
   s.innerHTML=g;
 }
 function vEdit(H){
-  if(mode==='s2025')return `<div class="hd-empty"><p>2025年サンプルは見るだけです。</p><button class="hd-pri" data-hd-y="live">今年のデータを入力する</button></div>`;
+  if(SET())return `<div class="hd-empty"><p>${mode==='s2025'?'2025年サンプル':'2026年予想メンバー'}は見るだけです。</p><button class="hd-pri" data-hd-y="live">今年のデータを入力する</button></div>`;
   if(!H.length)return emptyMsg()+bulkPanel();
   if(!H.find(h=>h.no===sel))sel=H[0].no;
   const e=H.find(h=>h.no===sel);
@@ -169,7 +172,7 @@ function bulkPanel(){return `<div class="hd-panel"><h3>まとめて読み込み�
    <div class="hd-bar" style="margin-top:8px"><button data-hd-imp>読み込む</button><button data-hd-exp>書き出す</button><button data-hd-copy>コピー</button></div><div class="hd-status" id="hd-st2"></div></div>`}
 
 // ---------- 描画 ----------
-function draw(){if(!root)return;if(!chosen)mode=(ctx.horses||[]).some(e=>e&&String(e.name||'').trim())?'live':'s2025';root.innerHTML=`<div class="hd">${shell(horses())}</div>`;if(sub==='horse')drawTrend()}
+function draw(){if(!root)return;if(!chosen)mode=(ctx.horses||[]).some(e=>e&&String(e.name||'').trim())?'live':(P2026()?'p2026':'s2025');root.innerHTML=`<div class="hd">${shell(horses())}</div>`;if(sub==='horse')drawTrend()}
 const busy=()=>root&&root.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
 
 // ---------- 保存 ----------

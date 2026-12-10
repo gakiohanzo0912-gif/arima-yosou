@@ -42,7 +42,7 @@ const CSS=`
 .ar-cd{display:inline-block;min-width:1.6em;text-align:center;font-weight:700;border-radius:4px;padding:0 3px;font-size:13px}
 .ar-cd.c2{background:#ffe0d6;color:#a0260c}.ar-cd.c1{background:#fff1c9;color:#7a5600}.ar-cd.c0{color:var(--mute,#666)}.ar-cd.cm1{background:#e4ecf4;color:#33506e}.ar-cd.cm2{background:#e2e2e2;color:#444}
 .ar-bet{border:2px solid var(--line,#ddd);border-radius:12px;padding:12px;margin-top:12px;display:grid;gap:10px}
-.ar-who{display:flex;gap:8px;flex-wrap:wrap}.ar-who button{flex:1 1 140px;font-size:15px}
+.ar-who{display:flex;gap:8px;flex-wrap:wrap}.ar-who button{flex:1 1 130px;font-size:14px;white-space:nowrap;padding:0 8px}
 .ar-who button[aria-pressed=true].w1{background:var(--ar-p1);border-color:var(--ar-p1);color:#fff}
 .ar-who button[aria-pressed=true].w2{background:var(--ar-p2);border-color:var(--ar-p2);color:#fff}
 .ar-chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
@@ -53,6 +53,9 @@ const CSS=`
 .ar-slip{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
 .ar-slip li{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px dashed var(--line,#ddd);padding:3px 0}
 .ar .ar-slip button{min-height:36px;padding:0 10px}
+.ar-wset{display:grid;gap:8px;margin-top:6px}
+.ar-wset label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,9em) auto;gap:8px;align-items:center}
+.ar-wset input{width:100%}
 .ar-hit{color:#b3261e;font-weight:700}
 @media(max-width:400px){.ar-chips{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ar-sec h3{font-size:18px;margin:0 0 8px}
@@ -98,7 +101,7 @@ const HTML=`
 </div>
 <div class="ar-sec"><h3 data-r="pickh">2人の◎の結果</h3><div class="ar-picks" data-r="picks"></div><div class="ar-res" data-r="pres"></div></div>
 <div class="ar-sec"><h3>仮想オッズと馬券</h3>
-  <p class="ar-note" data-r="onote">各馬の戦績から作った能力・馬場・天候・当日の状態を入れて600回走らせ、その勝率からオッズを出しています。状態は ◎好調・○上向き・－普通・△いまひとつ・×不安。所持金はこの端末に保存されます。</p>
+  <p class="ar-note" data-r="onote">各馬の戦績から作った能力・馬場・天候・当日の状態を入れて600回走らせ、その勝率からオッズを出しています。状態は ◎好調・○上向き・－普通・△いまひとつ・×不安。所持金はこの端末に保存され、下の「所持金を変える」で自由に設定できます。</p>
   <div class="ar-ctrl" style="margin:0 0 8px"><button data-r="newcard">状態を引き直す（新しいレース）</button><span class="ar-note" data-r="ost"></span></div>
   <div class="ar-scroll"><table class="ar-otbl"><thead><tr><th>番</th><th>馬名・状態</th><th>勝率</th><th>単勝</th><th>複勝</th></tr></thead><tbody data-r="odds"></tbody></table></div>
   <div class="ar-bet">
@@ -107,9 +110,9 @@ const HTML=`
     <div class="ar-note" data-r="bhelp"></div>
     <div class="ar-chips" data-r="chips"></div>
     <div class="ar-quote" data-r="quote">馬を選んでください</div>
-    <div class="ar-ctrl" style="margin:0"><label>金額 <select data-r="amt"><option>100</option><option>200</option><option selected>500</option><option>1000</option><option>2000</option><option>5000</option></select> 円</label><button class="ar-go" data-r="buy" style="flex:1 1 120px;font-size:16px">この馬券を買う</button></div>
+    <div class="ar-ctrl" style="margin:0"><label>金額 <select data-r="amt"><option>100</option><option>200</option><option selected>500</option><option>1000</option><option>2000</option><option>5000</option><option>10000</option></select> 円</label><button class="ar-go" data-r="buy" style="flex:1 1 120px;font-size:16px">この馬券を買う</button></div>
     <ul class="ar-slip" data-r="slip"></ul>
-    <div class="ar-ctrl" style="margin:0"><button data-r="wreset">所持金を10,000円に戻す</button></div>
+    <details><summary>所持金を変える</summary><div class="ar-wset" data-r="wset"></div></details>
   </div>
   <div class="ar-res" data-r="payout"></div>
 </div>
@@ -456,6 +459,7 @@ function betUI(){const F=field();if(!F.list.length)return;const nm=names(),locke
   q('quote').textContent=!card||!card.p?'オッズ計算中…':ready?`${type} ${pick.join(ordered?'→':'-')}　${od.toFixed(1)}倍（${yen(amt)}で${yen(amt*od)}）`:'馬を選んでください';
   q('buy').disabled=!ready||!card||!card.p||locked||wal[who]<amt;
   q('buy').textContent=locked?'レース中は買えません':wal[who]<amt?'所持金が足りません':'この馬券を買う';
+  const ws=q('wset'),af=document.activeElement;if(!(af&&ws.contains(af)&&af.tagName==='INPUT'))ws.innerHTML=['p1','p2'].map(k=>`<label><span>${esc(nm[k])}</span><input type="text" inputmode="numeric" data-wi="${k}" value="${wal[k]}" aria-label="${esc(nm[k])}の所持金"><button data-ws="${k}">設定</button></label>`).join('')+'<span class="ar-note">金額を入れて「設定」。その人の未レースの馬券は取り消されます（返金なし）。</span>';
   q('slip').innerHTML=bets.length?bets.map((b,i)=>`<li><span style="color:${b.w==='p1'?'var(--ar-p1)':'var(--ar-p2)'}">${esc(nm[b.w])}</span><span>${b.type} ${b.sel.join(BT[b.type][2]?'→':'-')}　${b.odds.toFixed(1)}倍×${yen(b.amt)}</span>${locked?'':`<button data-x="${i}" aria-label="取り消し">取消</button>`}</li>`).join(''):'<li class="ar-note">まだ馬券がありません。スタート前に買ってください。</li>'}
 function buy(){const F=field(),type=q('btype').value,[need,,ordered]=BT[type],amt=+q('amt').value;if(pick.length!==need||!card||!card.p||(rc&&!rc.done)||wal[who]<amt)return;
   const sel=ordered?pick.slice():pick.slice().sort((a,b)=>a-b);bets.push({w:who,type,sel,amt,odds:oddsOf(type,sel)});seed=0;wal[who]-=amt;saveW();pick=[];betUI()}
@@ -492,7 +496,8 @@ function mount(target,o){
     if(k>=0)pick.splice(k,1);else{if(pick.length>=need)pick.shift();pick.push(n)}betUI()};
   q('buy').onclick=buy;
   q('slip').onclick=e=>{const b=e.target.closest('[data-x]');if(!b||(rc&&!rc.done))return;const x=bets.splice(+b.dataset.x,1)[0];if(x){wal[x.w]+=x.amt;saveW()}betUI()};
-  q('wreset').onclick=()=>{wal={p1:10000,p2:10000};bets=[];saveW();betUI()};
+  q('wset').onclick=e=>{const b=e.target.closest('[data-ws]');if(!b)return;const k=b.dataset.ws,inp=q('wset').querySelector(`[data-wi="${k}"]`),v=Math.round(+String(inp.value).replace(/[^\d]/g,''));
+    if(!(v>=0&&v<=1e9)){inp.focus();return}bets=bets.filter(x=>x.w!==k);wal[k]=v;saveW();betUI();b.textContent='設定しました';setTimeout(()=>b.textContent='設定',1200)};
   q('start').onclick=()=>start(false);
   q('replay').onclick=()=>start(true);
   q('spd').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;q('spd').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};

@@ -56,6 +56,10 @@ const CSS=`
 .ar-wset{display:grid;gap:8px;margin-top:6px}
 .ar-wset label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,9em) auto;gap:8px;align-items:center}
 .ar-wset input{width:100%}
+.ar-amt{display:grid;gap:6px}
+.ar button:disabled{opacity:.45;cursor:not-allowed}
+.ar-qa{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ar .ar-qa button{padding:0 4px;font-size:14px}
 .ar-hit{color:#b3261e;font-weight:700}
 @media(max-width:400px){.ar-chips{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ar-sec h3{font-size:18px;margin:0 0 8px}
@@ -110,7 +114,9 @@ const HTML=`
     <div class="ar-note" data-r="bhelp"></div>
     <div class="ar-chips" data-r="chips"></div>
     <div class="ar-quote" data-r="quote">馬を選んでください</div>
-    <div class="ar-ctrl" style="margin:0"><label>金額 <select data-r="amt"><option>100</option><option>200</option><option selected>500</option><option>1000</option><option>2000</option><option>5000</option><option>10000</option></select> 円</label><button class="ar-go" data-r="buy" style="flex:1 1 120px;font-size:16px">この馬券を買う</button></div>
+    <div class="ar-amt"><label>金額 <input data-r="amt" type="text" inputmode="numeric" value="500" aria-label="賭け金（円）" style="width:8em"> 円</label>
+      <div class="ar-qa" data-r="qa"><button data-qa="100">+100</button><button data-qa="1000">+1000</button><button data-qa="10000">+1万</button><button data-qa="all">全額</button><button data-qa="clr">クリア</button></div></div>
+    <button class="ar-go" data-r="buy" style="font-size:16px">この馬券を買う</button>
     <ul class="ar-slip" data-r="slip"></ul>
     <details><summary>所持金を変える</summary><div class="ar-wset" data-r="wset"></div></details>
   </div>
@@ -465,19 +471,20 @@ function oddsUI(){const F=field(),N=F.list.length,tb=q('odds');if(!card){tb.inne
   tb.innerHTML=F.list.map(h=>{const[wc,tc]=wk(h.no,N),c=CONDN[card.cond[h.no]];
     const w=card.p?oddsOf('単勝',[h.no]):null,pl=card.p?oddsOf('複勝',[h.no]):null;
     return`<tr><td><span class="ar-wk" style="background:${wc};color:${tc}">${h.no}</span></td><td>${esc(h.name)} <span class="ar-cd ${c[2]}" title="${c[1]}">${c[0]}</span><br><span class="ar-note">${esc(h.jockey||'')}${h.jockey?'・':''}${STY[h.style|0]}<br>${c[1]}${(card.why[h.no]||[]).length?'：'+esc(card.why[h.no].join('・')):''}</span></td><td>${card.p?(card.p[h.no]*100).toFixed(1)+'%':'…'}</td><td><b class="ar-o">${w!=null?w.toFixed(1):'…'}</b></td><td>${pl!=null?pl.toFixed(1):'…'}</td></tr>`}).join('')}
+const amtV=()=>{const v=Math.round(+String(q('amt').value).replace(/[^\d]/g,''));return v>0?v:0};
 function names(){const P=preds();return{p1:P[0].name,p2:P[1].name}}
 function betUI(){const F=field();if(!F.list.length)return;const nm=names(),locked=rc&&!rc.done;
   q('who').innerHTML=['p1','p2'].map((k,i)=>`<button class="w${i+1}" data-w="${k}" aria-pressed="${who===k}">${esc(nm[k])}　${yen(wal[k])}</button>`).join('');
   const type=q('btype').value,[need,,ordered]=BT[type];
   q('bhelp').textContent=need===1?'馬を1頭選んでください':ordered?`着順どおりに${need}頭を押してください（押した順が1着→${need}着）`:`${need}頭を選んでください（順不同）`;
   q('chips').innerHTML=F.list.map(h=>{const k=pick.indexOf(h.no);return`<button data-n="${h.no}" aria-pressed="${k>=0}" aria-label="${h.no}番 ${esc(h.name)}">${h.no}${ordered&&k>=0?`<i>${k+1}着</i>`:''}</button>`}).join('');
-  const ready=pick.length===need,od=ready?oddsOf(type,ordered?pick:pick.slice().sort((a,b)=>a-b)):null,amt=+q('amt').value;
+  const ready=pick.length===need,od=ready?oddsOf(type,ordered?pick:pick.slice().sort((a,b)=>a-b)):null,amt=amtV();
   q('quote').textContent=!card||!card.p?'オッズ計算中…':ready?`${type} ${pick.join(ordered?'→':'-')}　${od.toFixed(1)}倍（${yen(amt)}で${yen(amt*od)}）`:'馬を選んでください';
-  q('buy').disabled=!ready||!card||!card.p||locked||wal[who]<amt;
-  q('buy').textContent=locked?'レース中は買えません':wal[who]<amt?'所持金が足りません':'この馬券を買う';
+  q('buy').disabled=!ready||!card||!card.p||locked||wal[who]<amt||amt<100||amt%100!==0;
+  q('buy').textContent=locked?'レース中は買えません':amt<100||amt%100!==0?'金額は100円単位で':wal[who]<amt?'所持金が足りません':`${yen(amt)}で買う`;
   const ws=q('wset'),af=document.activeElement;if(!(af&&ws.contains(af)&&af.tagName==='INPUT'))ws.innerHTML=['p1','p2'].map(k=>`<label><span>${esc(nm[k])}</span><input type="text" inputmode="numeric" data-wi="${k}" value="${wal[k]}" aria-label="${esc(nm[k])}の所持金"><button data-ws="${k}">設定</button></label>`).join('')+'<span class="ar-note">金額を入れて「設定」。その人の未レースの馬券は取り消されます（返金なし）。</span>';
   q('slip').innerHTML=bets.length?bets.map((b,i)=>`<li><span style="color:${b.w==='p1'?'var(--ar-p1)':'var(--ar-p2)'}">${esc(nm[b.w])}</span><span>${b.type} ${b.sel.join(BT[b.type][2]?'→':'-')}　${b.odds.toFixed(1)}倍×${yen(b.amt)}</span>${locked?'':`<button data-x="${i}" aria-label="取り消し">取消</button>`}</li>`).join(''):'<li class="ar-note">まだ馬券がありません。スタート前に買ってください。</li>'}
-function buy(){const F=field(),type=q('btype').value,[need,,ordered]=BT[type],amt=+q('amt').value;if(pick.length!==need||!card||!card.p||(rc&&!rc.done)||wal[who]<amt)return;
+function buy(){const F=field(),type=q('btype').value,[need,,ordered]=BT[type],amt=amtV();if(pick.length!==need||!card||!card.p||(rc&&!rc.done)||wal[who]<amt)return;
   const sel=ordered?pick.slice():pick.slice().sort((a,b)=>a-b);bets.push({w:who,type,sel,amt,odds:oddsOf(type,sel)});seed=0;wal[who]-=amt;saveW();pick=[];betUI()}
 function hit(b,fo){const t3=fo.slice(0,3),s=b.sel;
   switch(b.type){case'単勝':return fo[0]===s[0];case'複勝':return t3.includes(s[0]);
@@ -506,7 +513,9 @@ function mount(target,o){
     card=null;bets.forEach(b=>wal[b.w]+=b.amt);bets=[];pick=[];saveW();q('payout').textContent='';
     q('call').textContent=mode==='s2025'?'2025年有馬記念の16頭がゲートイン。スタートを押してください':mode==='p2026'?'2026年の予想メンバー16頭がゲートイン。スタートを押してください':'ゲートイン完了。スタートを押してください';update()};
     q('who').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;who=b.dataset.w;betUI()};
-  q('btype').onchange=()=>{pick=[];betUI()};q('amt').onchange=betUI;
+  q('btype').onchange=()=>{pick=[];betUI()};q('amt').addEventListener('input',betUI);
+  q('qa').onclick=e=>{const b=e.target.closest('[data-qa]');if(!b)return;const a=q('amt'),cur=amtV(),v=b.dataset.qa;
+    a.value=v==='all'?Math.floor(wal[who]/100)*100:v==='clr'?0:Math.min(cur+(+v),Math.floor(wal[who]/100)*100);betUI()};
   q('chips').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n,need=BT[q('btype').value][0],k=pick.indexOf(n);
     if(k>=0)pick.splice(k,1);else{if(pick.length>=need)pick.shift();pick.push(n)}betUI()};
   q('buy').onclick=buy;

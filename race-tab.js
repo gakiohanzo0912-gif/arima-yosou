@@ -61,6 +61,10 @@ const CSS=`
 .ar button:disabled{opacity:.45;cursor:not-allowed}
 .ar-qa{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .ar .ar-qa button{padding:0 4px;font-size:14px}
+.ar-bopt{display:flex;flex-wrap:wrap;gap:8px}.ar-bopt select{min-width:7em}
+.ar-chk{min-height:44px}.ar-chk input{width:22px;height:22px;min-height:0}
+.ar-rows{display:grid;gap:10px}.ar-rl{font-size:13px;font-weight:700;margin-bottom:4px}.ar-rl small{font-weight:400;color:var(--mute,#666)}
+.ar-slip small{color:var(--mute,#666)}
 .ar-hit{color:#b3261e;font-weight:700}
 @media(max-width:400px){.ar-chips{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ar-sec h3{font-size:18px;margin:0 0 8px}
@@ -111,11 +115,11 @@ const HTML=`
   <div class="ar-scroll"><table class="ar-otbl"><thead><tr><th>番</th><th>馬名・状態</th><th>勝率</th><th>単勝</th><th>複勝</th></tr></thead><tbody data-r="odds"></tbody></table></div>
   <div class="ar-bet">
     <div class="ar-who" data-r="who"></div>
-    <label>券種 <select data-r="btype" style="flex:1"><option>単勝</option><option>複勝</option><option>馬連</option><option>ワイド</option><option>馬単</option><option>3連複</option><option>3連単</option></select></label>
-    <div class="ar-note" data-r="bhelp"></div>
-    <div class="ar-chips" data-r="chips"></div>
+    <label>券種 <select data-r="btype" style="flex:1"><option>単勝</option><option>複勝</option><option>枠連</option><option>馬連</option><option>ワイド</option><option>馬単</option><option>3連複</option><option>3連単</option></select></label>
+    <div class="ar-bopt" data-r="bopt"></div>
+    <div class="ar-rows" data-r="rows"></div>
     <div class="ar-quote" data-r="quote">馬を選んでください</div>
-    <div class="ar-amt"><label>金額 <input data-r="amt" type="text" inputmode="numeric" value="500" aria-label="賭け金（円）" style="width:8em"> 円</label>
+    <div class="ar-amt"><label><span data-r="amtl">金額</span> <input data-r="amt" type="text" inputmode="numeric" value="500" aria-label="賭け金（円）" style="width:8em"> 円</label>
       <div class="ar-qa" data-r="qa"><button data-qa="100">+100</button><button data-qa="1000">+1000</button><button data-qa="10000">+1万</button><button data-qa="all">全額</button><button data-qa="clr">クリア</button></div></div>
     <button class="ar-go" data-r="buy" style="font-size:16px">この馬券を買う</button>
     <ul class="ar-slip" data-r="slip"></ul>
@@ -140,6 +144,7 @@ const HTML=`
     <li>馬場が重いほど全体が遅くなり、道悪の数値が低い馬は不利、高い馬は有利。雨・雪は展開が荒れやすくなります。</li>
     <li>斤量（3歳56kg・古馬58kg・牝馬−2kg）、騎手力（仕掛けとブレ）、7歳以上のスタミナ低下も反映。</li>
     <li>2025年モードと、出走馬に戦績データがある場合は、戦績から能力値を自動で作ります（騎手力は一律70）。</li>
+    <li>馬券はJRAと同じ8券種（単勝・複勝・枠連・馬連・ワイド・馬単・3連複・3連単）と、通常・ボックス・ながし（馬単と3連単はマルチも）・フォーメーションで買えます。金額は1点あたりで、合計は点数×金額です。</li>
     <li>状態（◎好調〜×不安）は戦績から固定で評価（近走が通算より良いか、前走の着順、前走からの間隔、道悪の得意不得意、予定騎手での成績）。好調ほど少し速く走ります。オッズは勝率から計算した仮想のもので、馬連・馬単・ワイド・3連系は単勝の勝率から組み合わせの確率を推定しています（控除率 単複20%・馬連ワイド22.5%・馬単3連複25%・3連単27.5%）。</li>
     <li>係数はすべて仮の設定で、中山2500mのコース形状もおおよそです。</li></ul></details>
 </details>`;
@@ -470,7 +475,7 @@ function start(again){const F=field();if(!F.list.length)return;if(!again||!seed)
   ensureCard();rc=makeRace(F.list,sim.ground,sim.weather,seed,card.cond);ord=step(rc,0);lastRes=null;q('pres').textContent='レース中…';q('payout').textContent='';betUI()}
 /* ---------- 仮想オッズと馬券 ---------- */
 const CONDN={'-2':['×','不安','cm2'],'-1':['△','いまひとつ','cm1'],'0':['－','普通','c0'],'1':['○','上向き','c1'],'2':['◎','好調','c2']};
-const BT={'単勝':[1,.8,0],'複勝':[1,.8,0],'馬連':[2,.775,0],'ワイド':[2,.775,0],'馬単':[2,.75,1],'3連複':[3,.75,0],'3連単':[3,.725,1]};
+const BT={'単勝':[1,.8,0],'複勝':[1,.8,0],'枠連':[2,.775,0],'馬連':[2,.775,0],'ワイド':[2,.775,0],'馬単':[2,.75,1],'3連複':[3,.75,0],'3連単':[3,.725,1]};
 const WLS='arima-dotrace-wallet';
 let card=null,bets=[],who='p1',pick=[],wal={p1:10000,p2:10000},mcJob=0;
 try{const w=JSON.parse(localStorage.getItem(WLS));if(w&&w.p1!=null)wal=w}catch(e){}
@@ -516,6 +521,8 @@ function perms(a){return a.length<=1?[a]:a.flatMap((x,i)=>perms(a.filter((_,j)=>
 function probOf(type,sel){const p=card.p,F=field();
   if(type==='単勝')return p[sel[0]];
   if(type==='複勝')return card.p3[sel[0]];
+  if(type==='枠連'){const fr=framesOf(F),A=fr[sel[0]]||[],B=fr[sel[1]]||[];let t=0;
+    if(sel[0]!==sel[1]){for(const i of A)for(const j of B)t+=hv([i,j])+hv([j,i])}else{for(let x=0;x<A.length;x++)for(let y=x+1;y<A.length;y++)t+=hv([A[x],A[y]])+hv([A[y],A[x]])}return t}
   if(type==='馬単')return hv(sel);
   if(type==='馬連')return hv(sel)+hv([sel[1],sel[0]]);
   if(type==='3連単')return hv(sel);
@@ -529,26 +536,71 @@ function oddsUI(){const F=field(),N=F.list.length,tb=q('odds');if(!card){tb.inne
     return`<tr><td><span class="ar-wk" style="background:${wc};color:${tc}">${h.no}</span></td><td>${esc(h.name)} <span class="ar-cd ${c[2]}" title="${c[1]}">${c[0]}</span><br><span class="ar-note">${esc(h.jockey||'')}${h.jockey?'・':''}${STY[h.style|0]}<br>${c[1]}${(card.why[h.no]||[]).length?'：'+esc(card.why[h.no].join('・')):''}</span></td><td>${card.p?(card.p[h.no]*100).toFixed(1)+'%':'…'}</td><td><b class="ar-o">${w!=null?w.toFixed(1):'…'}</b></td><td>${pl!=null?pl.toFixed(1):'…'}</td></tr>`}).join('')}
 const amtV=()=>{const v=Math.round(+String(q('amt').value).replace(/[^\d]/g,''));return v>0?v:0};
 function names(){const P=preds();return{p1:P[0].name,p2:P[1].name}}
-function betUI(){const F=field();if(!F.list.length)return;const nm=names(),locked=rc&&!rc.done;
+/* JRAと同じ買い方：通常・ボックス・ながし（マルチ）・フォーメーション */
+let bs={type:'単勝',method:'通常',dir:'1',axN:1,pos:'1',multi:false,rows:[[],[],[]]};
+const METHODS=t=>BT[t][0]===1?['通常']:['通常','ボックス','ながし','フォーメーション'];
+function framesOf(F){const N=F.list.length,m={};F.list.forEach(h=>{const w=wakuOf(h.no,N);(m[w]=m[w]||[]).push(h.no)});return m}
+function rowsDef(b){const T=b.type,need=BT[T][0],o=BT[T][2],m=b.method,L1=o?['1着','2着','3着']:['1頭目','2頭目','3頭目'],U=T==='枠連'?'枠':'馬';
+  if(need===1)return[[U,1]];
+  if(m==='通常')return L1.slice(0,need).map(l=>[l,1]);
+  if(m==='ボックス')return[[`ボックス（${need}${U==='枠'?'枠':'頭'}以上）`,99]];
+  if(m==='フォーメーション')return L1.slice(0,need).map(l=>[l,99]);
+  if(need===2)return T==='馬単'&&!b.multi?[[b.dir==='2'?'2着（軸）':'1着（軸）',1],['相手',99]]:[['軸',1],['相手',99]];
+  if(T==='3連複')return b.axN===2?[['軸1',1],['軸2',1],['相手',99]]:[['軸',1],['相手',99]];
+  const P=b.pos;if(b.multi)return P.length===1?[['軸',1],['相手',99]]:[['軸1',1],['軸2',1],['相手',99]];
+  return P.length===1?[[`${P}着（軸）`,1],['相手',99]]:[[`${P[0]}着（軸）`,1],[`${P[1]}着（軸）`,1],['相手',99]]}
+function combosOf(b,F){const T=b.type,need=BT[T][0],o=BT[T][2],R=b.rows,out=[],fr=T==='枠連'?framesOf(F):null;
+  const add=a=>{if(T==='枠連'){if(a[0]===a[1]&&(fr[a[0]]||[]).length<2)return;out.push(a.slice().sort((x,y)=>x-y));return}
+    if(new Set(a).size!==a.length)return;out.push(o?a.slice():a.slice().sort((x,y)=>x-y))};
+  const prod=rs=>rs.reduce((acc,r)=>acc.flatMap(a=>r.map(x=>[...a,x])),[[]]);
+  const comb=(arr,k)=>k===0?[[]]:arr.flatMap((x,i)=>comb(arr.slice(i+1),k-1).map(r=>[x,...r]));
+  if(need===1){R[0].forEach(x=>add([x]))}
+  else if(b.method==='通常'){if(R.slice(0,need).every(r=>r.length===1))add(R.slice(0,need).map(r=>r[0]))}
+  else if(b.method==='ボックス'){(o?comb(R[0],need).flatMap(perms):comb(R[0],need)).forEach(add)}
+  else if(b.method==='フォーメーション'){prod(R.slice(0,need)).forEach(add)}
+  else if(need===2){const a=R[0][0];if(a!=null)R[1].forEach(x=>{if(T==='馬単'){if(b.multi){add([a,x]);add([x,a])}else add(b.dir==='2'?[x,a]:[a,x])}else add([a,x])})}
+  else if(T==='3連複'){if(b.axN===2){const a=R[0][0],c=R[1][0];if(a!=null&&c!=null)R[2].forEach(x=>add([a,c,x]))}else{const a=R[0][0];if(a!=null)comb(R[1].filter(x=>x!==a),2).forEach(p=>add([a,...p]))}}
+  else{const P=b.pos;
+    if(P.length===1){const a=R[0][0];if(a!=null)comb(R[1].filter(x=>x!==a),2).forEach(([x,y])=>{if(b.multi)perms([a,x,y]).forEach(add);else[[x,y],[y,x]].forEach(([u,v])=>{const s=[],ai=+P-1,rest=[0,1,2].filter(i=>i!==ai);s[ai]=a;s[rest[0]]=u;s[rest[1]]=v;add(s)})})}
+    else{const a=R[0][0],c=R[1][0];if(a!=null&&c!=null)R[2].forEach(x=>{if(b.multi)perms([a,c,x]).forEach(add);else{const s=[],i1=+P[0]-1,i2=+P[1]-1;s[i1]=a;s[i2]=c;s[[0,1,2].find(i=>i!==i1&&i!==i2)]=x;add(s)}})}}
+  const seen=new Set();return out.filter(a=>{const k=a.join('-');if(seen.has(k))return false;seen.add(k);return true})}
+function labelOf(b){const o=BT[b.type][2],sep=o?'→':'-',R=rowsDef(b);
+  let s=b.type+' '+(b.method==='ながし'?(b.type==='馬単'&&!b.multi?(b.dir==='2'?'2着ながし':'1着ながし'):b.type==='3連単'?(b.multi?`軸${b.pos.length}頭ながし`:`${b.pos.split('').join('・')}着ながし`):b.type==='3連複'?`軸${b.axN}頭ながし`:'ながし'):b.method==='通常'||BT[b.type][0]===1?'':b.method)+(b.multi?' マルチ':'');
+  if(b.method==='通常'||BT[b.type][0]===1)return s.trim()+' '+b.rows.slice(0,R.length).map(r=>r.join(',')).join(sep);
+  if(b.method==='ボックス')return s+' '+b.rows[0].join(',');
+  return s+' '+R.map((d,i)=>`${d[0].replace(/（.*）/,'')}:${b.rows[i].join(',')}`).join(' / ')}
+function betUI(){const F=field();if(!F.list.length)return;const nm=names(),locked=rc&&!rc.done,N=F.list.length;
   q('who').innerHTML=['p1','p2'].map((k,i)=>`<button class="w${i+1}" data-w="${k}" aria-pressed="${who===k}">${esc(nm[k])}　${yen(wal[k])}</button>`).join('');
-  const type=q('btype').value,[need,,ordered]=BT[type];
-  q('bhelp').textContent=need===1?'馬を1頭選んでください':ordered?`着順どおりに${need}頭を押してください（押した順が1着→${need}着）`:`${need}頭を選んでください（順不同）`;
-  q('chips').innerHTML=F.list.map(h=>{const k=pick.indexOf(h.no);return`<button data-n="${h.no}" aria-pressed="${k>=0}" aria-label="${h.no}番 ${esc(h.name)}">${h.no}${ordered&&k>=0?`<i>${k+1}着</i>`:''}</button>`}).join('');
-  const ready=pick.length===need,od=ready?oddsOf(type,ordered?pick:pick.slice().sort((a,b)=>a-b)):null,amt=amtV();
-  q('quote').textContent=!card||!card.p?'オッズ計算中…':ready?`${type} ${pick.join(ordered?'→':'-')}　${od.toFixed(1)}倍（${yen(amt)}で${yen(amt*od)}）`:'馬を選んでください';
-  q('buy').disabled=!ready||!card||!card.p||locked||wal[who]<amt||amt<100||amt%100!==0;
-  q('buy').textContent=locked?'レース中は買えません':amt<100||amt%100!==0?'金額は100円単位で':wal[who]<amt?'所持金が足りません':`${yen(amt)}で買う`;
+  const T=bs.type,need=BT[T][0];if(!METHODS(T).includes(bs.method))bs.method='通常';
+  let op=`<label>方式 <select data-o="method">${METHODS(T).map(m=>`<option${m===bs.method?' selected':''}>${m}</option>`).join('')}</select></label>`;
+  if(bs.method==='ながし'){
+    if(T==='馬単')op+=`<label>軸 <select data-o="dir"${bs.multi?' disabled':''}><option value="1"${bs.dir==='1'?' selected':''}>1着ながし</option><option value="2"${bs.dir==='2'?' selected':''}>2着ながし</option></select></label>`;
+    if(T==='3連複')op+=`<label>軸 <select data-o="axN"><option value="1"${bs.axN===1?' selected':''}>1頭</option><option value="2"${bs.axN===2?' selected':''}>2頭</option></select></label>`;
+    if(T==='3連単')op+=`<label>軸 <select data-o="pos">${(bs.multi?[['1','1頭'],['12','2頭']]:[['1','1着'],['2','2着'],['3','3着'],['12','1・2着'],['13','1・3着'],['23','2・3着']]).map(([v,t])=>`<option value="${v}"${(bs.multi?(bs.pos.length===v.length):bs.pos===v)?' selected':''}>${t}</option>`).join('')}</select></label>`;
+    if(T==='馬単'||T==='3連単')op+=`<label class="ar-chk"><input type="checkbox" data-o="multi"${bs.multi?' checked':''}> マルチ</label>`}
+  q('bopt').innerHTML=op;
+  const fr=T==='枠連'?framesOf(F):null,vals=fr?Object.keys(fr).map(Number).sort((a,b)=>a-b):F.list.map(h=>h.no);
+  q('rows').innerHTML=rowsDef(bs).map(([lab,max],ri)=>`<div class="ar-row"><div class="ar-rl">${lab}${max>1?'<small>（複数可）</small>':''}</div><div class="ar-chips">${vals.map(v=>{const on=bs.rows[ri].includes(v);
+    const bg=fr?WAKU[v-1]:null;return`<button data-r2="${ri}" data-n="${v}" aria-pressed="${on}"${bg&&!on?` style="background:${bg[0]};color:${bg[1]}"`:''}>${v}</button>`}).join('')}</div></div>`).join('');
+  const cs=card&&card.p?combosOf(bs,F):[],amt=amtV(),cost=cs.length*amt,os=cs.map(s=>oddsOf(T,s));
+  const lo=os.length?Math.min(...os):0,hi=os.length?Math.max(...os):0;
+  q('quote').innerHTML=!card||!card.p?'オッズ計算中…':!cs.length?'買い目を選んでください':cs.length===1?`${esc(labelOf(bs))}<br>1点　${lo.toFixed(1)}倍（${yen(amt)}で${yen(amt*lo)}）`:`${cs.length}点 × ${yen(amt)} ＝ ${yen(cost)}<br>オッズ ${lo.toFixed(1)}〜${hi.toFixed(1)}倍`;
+  const bad=!cs.length||!card||!card.p||locked||amt<100||amt%100!==0||wal[who]<cost||cs.length>3000;
+  q('buy').disabled=bad;q('buy').textContent=locked?'レース中は買えません':cs.length>3000?'点数が多すぎます':amt<100||amt%100!==0?'金額は100円単位で':cs.length&&wal[who]<cost?'所持金が足りません':cs.length?`${cs.length}点 ${yen(cost)}で買う`:'この馬券を買う';
+  q('amtl').textContent=need===1||cs.length<=1?'金額':'1点あたり';
   const ws=q('wset'),af=document.activeElement;if(!(af&&ws.contains(af)&&af.tagName==='INPUT'))ws.innerHTML=['p1','p2'].map(k=>`<label><span>${esc(nm[k])}</span><input type="text" inputmode="numeric" data-wi="${k}" value="${wal[k]}" aria-label="${esc(nm[k])}の所持金"><button data-ws="${k}">設定</button></label>`).join('')+'<span class="ar-note">金額を入れて「設定」。その人の未レースの馬券は取り消されます（返金なし）。</span>';
-  q('slip').innerHTML=bets.length?bets.map((b,i)=>`<li><span style="color:${b.w==='p1'?'var(--ar-p1)':'var(--ar-p2)'}">${esc(nm[b.w])}</span><span>${b.type} ${b.sel.join(BT[b.type][2]?'→':'-')}　${b.odds.toFixed(1)}倍×${yen(b.amt)}</span>${locked?'':`<button data-x="${i}" aria-label="取り消し">取消</button>`}</li>`).join(''):'<li class="ar-note">まだ馬券がありません。スタート前に買ってください。</li>'}
-function buy(){const F=field(),type=q('btype').value,[need,,ordered]=BT[type],amt=amtV();if(pick.length!==need||!card||!card.p||(rc&&!rc.done)||wal[who]<amt)return;
-  const sel=ordered?pick.slice():pick.slice().sort((a,b)=>a-b);bets.push({w:who,type,sel,amt,odds:oddsOf(type,sel)});seed=0;wal[who]-=amt;saveW();pick=[];betUI()}
-function hit(b,fo){const t3=fo.slice(0,3),s=b.sel;
-  switch(b.type){case'単勝':return fo[0]===s[0];case'複勝':return t3.includes(s[0]);
+  q('slip').innerHTML=bets.length?bets.map((b,i)=>`<li><span style="color:${b.w==='p1'?'var(--ar-p1)':'var(--ar-p2)'}">${esc(nm[b.w])}</span><span>${esc(b.label)}<br><small>${b.combos.length}点×${yen(b.amt)}＝${yen(b.combos.length*b.amt)}${b.combos.length===1?`　${b.combos[0].o.toFixed(1)}倍`:''}</small></span>${locked?'':`<button data-x="${i}" aria-label="取り消し">取消</button>`}</li>`).join(''):'<li class="ar-note">まだ馬券がありません。スタート前に買ってください。</li>'}
+function buy(){const F=field(),amt=amtV(),cs=combosOf(bs,F),cost=cs.length*amt;if(!cs.length||!card||!card.p||(rc&&!rc.done)||wal[who]<cost||amt<100||cs.length>3000)return;
+  bets.push({w:who,type:bs.type,label:labelOf(bs),amt,combos:cs.map(s=>({s,o:oddsOf(bs.type,s)}))});seed=0;wal[who]-=cost;saveW();bs.rows=[[],[],[]];betUI()}
+function hit(type,s,fo,F){const t3=fo.slice(0,3);
+  switch(type){case'単勝':return fo[0]===s[0];case'複勝':return t3.includes(s[0]);
+    case'枠連':{const N=F.list.length,w=[wakuOf(fo[0],N),wakuOf(fo[1],N)].sort((a,b)=>a-b);return w[0]===s[0]&&w[1]===s[1]}
     case'馬連':return s.includes(fo[0])&&s.includes(fo[1]);case'馬単':return fo[0]===s[0]&&fo[1]===s[1];
     case'ワイド':return t3.includes(s[0])&&t3.includes(s[1]);case'3連複':return s.every(n=>t3.includes(n));case'3連単':return s.every((n,i)=>fo[i]===n)}return false}
-function settle(){if(!bets.length)return;const fo=ord.map(x=>x.h.no),nm=names(),sum={p1:[0,0],p2:[0,0]};
-  const lines=bets.map(b=>{const h=hit(b,fo),pay=h?Math.round(b.amt*b.odds/10)*10:0;sum[b.w][0]+=b.amt;sum[b.w][1]+=pay;wal[b.w]+=pay;
-    return`<div${h?' class="ar-hit"':''}>${esc(nm[b.w])}：${b.type} ${b.sel.join(BT[b.type][2]?'→':'-')} ${h?`的中！ ${yen(pay)}`:'はずれ'}</div>`});
+function settle(){if(!bets.length)return;const F=field(),fo=ord.map(x=>x.h.no),nm=names(),sum={p1:[0,0],p2:[0,0]};
+  const lines=bets.map(b=>{const sep=BT[b.type][2]?'→':'-',hs=b.combos.filter(c=>hit(b.type,c.s,fo,F)),pay=hs.reduce((t,c)=>t+Math.round(b.amt*c.o/10)*10,0),cost=b.combos.length*b.amt;
+    sum[b.w][0]+=cost;sum[b.w][1]+=pay;wal[b.w]+=pay;
+    return`<div${pay?' class="ar-hit"':''}>${esc(nm[b.w])}：${esc(b.label)}（${b.combos.length}点）${pay?`的中！ ${hs.map(c=>c.s.join(sep)+' '+c.o.toFixed(1)+'倍').join('、')} → ${yen(pay)}`:'はずれ'}</div>`});
   saveW();bets=[];
   q('payout').innerHTML=lines.join('')+['p1','p2'].filter(k=>sum[k][0]).map(k=>`<div>${esc(nm[k])}の収支：${sum[k][1]-sum[k][0]>=0?'+':''}${yen(sum[k][1]-sum[k][0])}（所持金 ${yen(wal[k])}）</div>`).join('');betUI()}
 function setStat(k,v){const F=field();if(F.demo)return;
@@ -566,16 +618,17 @@ function mount(target,o){
   const cv=q('cv');cv.width=W;cv.style.setProperty('--ar-asp',W+'/'+H);cx=cv.getContext('2d');mx=q('mm').getContext('2d');
   loadLocal();
   q('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;rc=null;ord=[];lastRes=null;mcRes=null;
-    card=null;bets.forEach(b=>wal[b.w]+=b.amt);bets=[];pick=[];saveW();q('payout').textContent='';
+    card=null;bets.forEach(b=>wal[b.w]+=b.amt*b.combos.length);bets=[];pick=[];saveW();q('payout').textContent='';
     q('call').textContent=mode==='s2025'?'2025年有馬記念の16頭がゲートイン。スタートを押してください':mode==='p2026'?'2026年の予想メンバー16頭がゲートイン。スタートを押してください':'ゲートイン完了。スタートを押してください';update()};
     q('who').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;who=b.dataset.w;betUI()};
-  q('btype').onchange=()=>{pick=[];betUI()};q('amt').addEventListener('input',betUI);
+  q('btype').onchange=()=>{bs={...bs,type:q('btype').value,method:'通常',multi:false,pos:'1',dir:'1',axN:1,rows:[[],[],[]]};betUI()};
+  q('bopt').onchange=e=>{const t=e.target,k=t.dataset.o;if(!k)return;if(k==='multi'){bs.multi=t.checked;if(bs.multi)bs.pos=bs.pos.length===1?'1':'12'}else if(k==='axN')bs.axN=+t.value;else bs[k]=t.value;bs.rows=[[],[],[]];betUI()};q('amt').addEventListener('input',betUI);
   q('qa').onclick=e=>{const b=e.target.closest('[data-qa]');if(!b)return;const a=q('amt'),cur=amtV(),v=b.dataset.qa;
-    a.value=v==='all'?Math.floor(wal[who]/100)*100:v==='clr'?0:Math.min(cur+(+v),Math.floor(wal[who]/100)*100);betUI()};
-  q('chips').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n,need=BT[q('btype').value][0],k=pick.indexOf(n);
-    if(k>=0)pick.splice(k,1);else{if(pick.length>=need)pick.shift();pick.push(n)}betUI()};
+    const np=Math.max(1,card&&card.p?combosOf(bs,field()).length:1),mx=Math.floor(wal[who]/np/100)*100;a.value=v==='all'?mx:v==='clr'?0:Math.min(cur+(+v),mx);betUI()};
+  q('rows').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n,ri=+b.dataset.r2,max=rowsDef(bs)[ri][1],r=bs.rows[ri],k=r.indexOf(n);
+    if(k>=0)r.splice(k,1);else if(max===1)bs.rows[ri]=[n];else r.push(n);bs.rows[ri].sort((a,b)=>a-b);betUI()};
   q('buy').onclick=buy;
-  q('slip').onclick=e=>{const b=e.target.closest('[data-x]');if(!b||(rc&&!rc.done))return;const x=bets.splice(+b.dataset.x,1)[0];if(x){wal[x.w]+=x.amt;saveW()}betUI()};
+  q('slip').onclick=e=>{const b=e.target.closest('[data-x]');if(!b||(rc&&!rc.done))return;const x=bets.splice(+b.dataset.x,1)[0];if(x){wal[x.w]+=x.amt*x.combos.length;saveW()}betUI()};
   q('wset').onclick=e=>{const b=e.target.closest('[data-ws]');if(!b)return;const k=b.dataset.ws,inp=q('wset').querySelector(`[data-wi="${k}"]`),v=Math.round(+String(inp.value).replace(/[^\d]/g,''));
     if(!(v>=0&&v<=1e9)){inp.focus();return}bets=bets.filter(x=>x.w!==k);wal[k]=v;saveW();betUI();b.textContent='設定しました';setTimeout(()=>b.textContent='設定',1200)};
   q('start').onclick=()=>start(false);

@@ -111,6 +111,9 @@ const HTML=`
   <div class="ar-board"><h3>コース図</h3><canvas class="ar-mm" data-r="mm" width="200" height="100"></canvas><h3>順位（着差・確定後は上がり3F）</h3><ol class="ar-stand" data-r="stand"></ol></div>
 </div>
 <div class="ar-sec"><h3 data-r="pickh">2人の◎の結果</h3><div class="ar-picks" data-r="picks"></div><div class="ar-res" data-r="pres"></div></div>
+<div class="ar-sec"><h3>1000回走らせた勝率</h3>
+  <div class="ar-ctrl" style="margin:0 0 10px"><button data-r="mc">1000回シミュレーション</button><span class="ar-note" data-r="mcst"></span></div>
+  <div class="ar-bars" data-r="bars"><span class="ar-note" style="grid-column:1/-1">今の馬場・天候・状態で各馬の勝率（黄）と3着内率（緑）を出します。</span></div></div>
 <div class="ar-sec"><h3>仮想オッズと馬券</h3>
   <p class="ar-note" data-r="onote">各馬の戦績から作った能力・馬場・天候・当日の状態を入れて600回走らせ、その勝率からオッズを出しています。状態（◎好調・○上向き・－普通・△いまひとつ・×不安）は、近走の内容、前走からの間隔、馬場との相性、騎手との相性から評価した固定の値で、オッズも固定です（馬場を変えると道悪の相性だけ見直します）。所持金はこの端末に保存され、下の「所持金を変える」で自由に設定できます。</p>
   <div class="ar-ctrl" style="margin:0 0 8px"><span class="ar-note" data-r="ost"></span></div>
@@ -371,6 +374,22 @@ function field(){
     Object.assign(o,s);return{...o,no:h.no,name:h.name||('（'+h.no+'番）'),jockey:h.jockey||'',runs:h.runs}});
   return{list,demo,missing:demo?0:real.filter(h=>!sim.stats[h.no]).length};
 }
+function runMC(){
+  const F=field(),N=F.list.length;if(!N)return;const win=Array(N).fill(0),top3=Array(N).fill(0),T=1000;let k=0;q('mc').disabled=true;const cond=card&&card.key===fkey(F)?card.cond:null;
+  const chunk=()=>{for(let j=0;j<40&&k<T;j++,k++){const r=makeRace(F.list,sim.ground,sim.weather,k*7919+13,cond);let n=0;while(!r.done&&n++<3000)step(r,0.25);
+      r.order.forEach((x,p)=>{if(p===0)win[x.i]++;if(p<3)top3[x.i]++})}
+    q('mcst').textContent=`${k} / ${T} 回`;
+    if(k<T)setTimeout(chunk,0);else{q('mc').disabled=false;mcRes={win,top3,T};lastRes=null;showMC(F)}};
+  chunk();
+}
+function showMC(F){
+  const{win,top3,T}=mcRes,N=F.list.length,idx=[...Array(N).keys()].sort((a,b)=>win[b]-win[a]||top3[b]-top3[a]);
+  q('bars').innerHTML='<span class="ar-h">馬</span><span class="ar-h"></span><span class="ar-h ar-num">勝率</span><span class="ar-h ar-num">3着内</span>'+idx.map(i=>{const h=F.list[i],[wc,tc]=wk(h.no,N);
+    return`<span class="ar-nm"><span class="ar-wk" style="background:${wc};color:${tc}">${h.no}</span>${esc(h.name)}</span><span class="ar-bar"><s style="width:${top3[i]/T*100}%"></s><i style="width:${win[i]/T*100}%"></i></span><span class="ar-num">${(win[i]/T*100).toFixed(1)}%</span><span class="ar-num">${(top3[i]/T*100).toFixed(1)}%</span>`}).join('');
+  q('mcst').textContent=`馬場${['良','稍重','重','不良'][sim.ground]}・${['晴','曇','雨','雪'][sim.weather]}で${T}回`;
+  picksUI();
+}
+function resetMC(){try{q('bars').innerHTML='<span class="ar-note" style="grid-column:1/-1">今の馬場・天候・状態で各馬の勝率（黄）と3着内率（緑）を出します。</span>';q('mcst').textContent=''}catch(e){}}
 function preds2(){const p=(opt.getPreds&&opt.getPreds())||{},H=(opt.getHorses&&opt.getHorses())||[];return['p1','p2'].map(k=>{const d=p[k]||{};const no=Object.entries(d.marks||{}).find(([,m])=>m==='◎');const h=no&&H.find(x=>x.no===+no[0]);return h?h.name:null})}
 function preds(){const p=(opt.getPreds&&opt.getPreds())||{};
   return['p1','p2'].map((k,i)=>{const d=p[k]||{};const no=Object.entries(d.marks||{}).find(([,m])=>m==='◎');return{name:d.name||(i?'予想者B':'予想者A'),pick:no?+no[0]:null,col:i?'var(--ar-p2)':'var(--ar-p1)'}})}
@@ -621,7 +640,7 @@ function mount(target,o){
   W=(el.clientWidth||innerWidth)<560?320:480;
   const cv=q('cv');cv.width=W;cv.style.setProperty('--ar-asp',W+'/'+H);cx=cv.getContext('2d');mx=q('mm').getContext('2d');
   loadLocal();
-  q('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;rc=null;ord=[];lastRes=null;mcRes=null;
+  q('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;rc=null;ord=[];lastRes=null;mcRes=null;resetMC();
     card=null;bets.forEach(b=>wal[b.w]+=b.amt*b.combos.length);bets=[];pick=[];saveW();q('payout').textContent='';
     q('call').textContent=mode==='s2025'?'2025年有馬記念の16頭がゲートイン。スタートを押してください':mode==='p2026'?'2026年の予想メンバー16頭がゲートイン。スタートを押してください':'ゲートイン完了。スタートを押してください';update()};
     q('who').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;who=b.dataset.w;betUI()};
@@ -638,8 +657,9 @@ function mount(target,o){
   q('start').onclick=()=>start(false);
   q('replay').onclick=()=>start(true);
   q('spd').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;q('spd').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
-  q('gnd').onchange=e=>{sim.ground=e.target.selectedIndex;mcRes=null;save();if(card){card.ok=null;ensureCard()}};
-  q('wx').onchange=e=>{sim.weather=e.target.selectedIndex;mcRes=null;save();if(card){card.ok=null;ensureCard()}};
+  q('mc').onclick=runMC;
+  q('gnd').onchange=e=>{sim.ground=e.target.selectedIndex;mcRes=null;resetMC();save();if(card){card.ok=null;ensureCard()}};
+  q('wx').onchange=e=>{sim.weather=e.target.selectedIndex;mcRes=null;resetMC();save();if(card){card.ok=null;ensureCard()}};
   q('hsel').onchange=e=>{selNo=+e.target.value;editor()};
   q('ed').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;if(!k)return;
     if(t.type==='range'){t.nextElementSibling.textContent=t.value;setStat(k,+t.value)}});

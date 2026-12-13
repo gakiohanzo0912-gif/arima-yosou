@@ -6,6 +6,8 @@
    出走馬や予想が変わったら ArimaRace.update() を呼ぶ。db は後から ArimaRace.setDb(db) でも渡せる。
    能力値・馬場・天候は db の race/sim に {stats:{馬番:{...}}, ground, weather} で保存。 */
 (function(){
+const RC=window.RACE||{id:'arima',doc:p=>p,ls:k=>k,dist:2500,venue:'中山',date:'2026-12-27'};
+const VN=RC.venue||'中山';
 const CSS=`
 .ar{--ar-red:#ff5a36;--ar-yel:#ffd447;--ar-p1:var(--p1,#e0301e);--ar-p2:var(--p2,#1e5fe0)}
 .ar *{box-sizing:border-box;min-width:0}
@@ -138,7 +140,7 @@ const HTML=`
     <li>スピードが巡航速度、スタミナが持久力。尽きると失速し、根性が高いほど粘ります。</li>
     <li>脚質で序盤の位置取りが変わり、ラスト約500mから瞬発力で末脚。脚をためた馬ほど伸びます。</li>
     <li>ペースはレースごとに変わり、逃げ・先行馬が多いほどハイペースになりやすい。スローなら前が残り、ハイなら差し・追込が届きやすくなります。</li>
-    <li>中山適性（中山の芝での成績が他より良いか）が高い馬は、小回りのコーナーでロスが少なく、全体の走りも少し良くなります。</li>
+    <li>${VN}適性（${VN}の芝での成績が他より良いか）が高い馬は、コーナーでロスが少なく、全体の走りも少し良くなります。</li>
     <li>前の馬のすぐ後ろにつけると風よけになり、スタミナを温存して末脚が少し伸びます。</li>
     <li>ゴール前の急坂（ラスト200m）でパワーが効き、コーナーは外を回るほど距離ロス。</li>
     <li>馬場が重いほど全体が遅くなり、道悪の数値が低い馬は不利、高い馬は有利。雨・雪は展開が荒れやすくなります。</li>
@@ -146,21 +148,21 @@ const HTML=`
     <li>2025年モードと、出走馬に戦績データがある場合は、戦績から能力値を自動で作ります（騎手力は一律70）。</li>
     <li>馬券はJRAと同じ8券種（単勝・複勝・枠連・馬連・ワイド・馬単・3連複・3連単）と、通常・ボックス・ながし（馬単と3連単はマルチも）・フォーメーションで買えます。金額は1点あたりで、合計は点数×金額です。</li>
     <li>状態（◎好調〜×不安）は戦績から固定で評価（近走が通算より良いか、前走の着順、前走からの間隔、道悪の得意不得意、予定騎手での成績）。好調ほど少し速く走ります。オッズは勝率から計算した仮想のもので、馬連・馬単・ワイド・3連系は単勝の勝率から組み合わせの確率を推定しています（控除率 単複20%・馬連ワイド22.5%・馬単3連複25%・3連単27.5%）。</li>
-    <li>係数はすべて仮の設定で、中山2500mのコース形状もおおよそです。</li></ul></details>
+    <li>係数はすべて仮の設定で、${VN}${RC.dist||2500}mのコース形状もおおよそです。</li></ul></details>
 </details>`;
 
 const STY=['逃げ','先行','差し','追込'];
 const COATS={'鹿毛':['#8a4b24','#4e2812'],'黒鹿毛':['#4a2a18','#24130a'],'青鹿毛':['#2b2220','#120c0b'],'栗毛':['#b5651d','#6e3a0e'],'栃栗毛':['#8c4a1c','#5a2c0c'],'芦毛':['#b9b9b4','#77777a'],'白毛':['#f2f2ee','#b8b8b8']};
 const WAKU=[['#f4f4f4','#222'],['#222','#fff'],['#e33b2e','#fff'],['#2f6fe0','#fff'],['#f3d31c','#222'],['#2aa84a','#fff'],['#f08a1d','#222'],['#f39ac4','#222']];
-const NUMK=[['spd','スピード'],['sta','スタミナ'],['pow','パワー'],['kick','瞬発力'],['guts','根性'],['mud','道悪'],['nak','中山適性'],['jk','騎手力']];
-const DEF={age:4,sex:'牡',coat:'鹿毛',style:1,spd:70,sta:70,pow:70,kick:70,guts:70,mud:50,nak:50,jk:65};
+const NUMK=[['spd','スピード'],['sta','スタミナ'],['pow','パワー'],['kick','瞬発力'],['guts','根性'],['mud','道悪'],['nak',VN+'適性'],['jk','騎手力']];
+const DEF={age:RC.id==='hjf'?2:4,sex:RC.id==='hjf'?'牝':'牡',coat:'鹿毛',style:1,spd:70,sta:70,pow:70,kick:70,guts:70,mud:50,nak:50,jk:65};
 /* 出走馬が未登録のときのデモ用（架空の馬） */
 const DEMO=[['ユキミノサクラ',4,'牝','栗毛',78,1,82,80,70,84,76,55],['ゴールドアーチ',5,'牡','鹿毛',72,2,80,86,78,82,80,70],['ハヤテノツルギ',3,'牡','黒鹿毛',85,1,88,84,74,86,78,48],['シロガネスター',6,'牡','芦毛',66,3,76,88,72,90,84,62],['カゲロウライン',4,'牡','青鹿毛',70,0,84,78,80,70,86,66],['アマツヒバリ',3,'牝','鹿毛',74,2,83,80,68,88,72,40],['ベニノホムラ',5,'牡','栗毛',80,1,85,85,82,80,82,78],['クロガネボルト',7,'牡','黒鹿毛',62,0,78,74,86,66,90,85],['ミナモノヒカリ',4,'牡','鹿毛',76,2,86,90,76,85,80,58],['サザンクロス',5,'セ','栃栗毛',64,3,74,82,70,87,74,72],['ツキカゲマル',3,'牡','鹿毛',82,2,87,86,75,89,79,52],['オオゾラノウタ',6,'牝','芦毛',68,1,79,83,71,78,77,60],['イナズマリュウセイ',4,'牡','黒鹿毛',77,1,86,81,84,79,81,64],['フユノタイヨウ',5,'牡','栗毛',60,0,80,76,78,72,85,74],['ハルカゼノミチ',4,'牡','青鹿毛',71,3,82,88,73,88,76,50],['ヨイヤミノツバサ',8,'牡','鹿毛',58,2,72,84,70,80,88,80]]
   .map((a,i)=>({no:i+1,name:a[0],jockey:'',age:a[1],sex:a[2],coat:a[3],jk:a[4],style:a[5],spd:a[6],sta:a[7],pow:a[8],kick:a[9],guts:a[10],mud:a[11]}));
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const wt=h=>(h.age<=3?56:58)-(h.sex==='牝'?2:0);
+const wt=h=>h.age<=2?55:(h.age<=3?56:58)-(h.sex==='牝'?2:0);
 function wakuOf(no,n){if(n<=8)return no;const base=Math.floor(n/8),extra=n%8;let c=0;for(let w=1;w<=8;w++){c+=base+(w>8-extra?1:0);if(no<=c)return w}return 8}
 const wk=(no,n)=>WAKU[(wakuOf(no,n)||1)-1];
 
@@ -181,7 +183,7 @@ function derive(h){
   const sub=(fn)=>{const a=use.filter(fn);return{v:avg(a,r=>q(r)*cls(r)),n:a.length}};
   const rel=(o,sc)=>o.n?shrink(50+(o.v-all)*sc,o.n,50,3):50;
   const lg=sub(r=>r.dist>=2400),sh=sub(r=>r.dist&&r.dist<=1800),slope=sub(r=>/中山|阪神/.test(r.venue)),big=sub(r=>/東京|京都|新潟/.test(r.venue));
-  const nk=sub(r=>r.venue==='中山'&&r.surf==='芝'),ot=sub(r=>r.venue!=='中山'),wet=sub(r=>/稍|重|不/.test(r.going)),fins=use.map(r=>q(r)),mean=fins.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(fins.reduce((a,b)=>a+(b-mean)**2,0)/n);
+  const nk=sub(r=>r.venue===VN&&r.surf==='芝'),ot=sub(r=>r.venue!==VN),wet=sub(r=>/稍|重|不/.test(r.going)),fins=use.map(r=>q(r)),mean=fins.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(fins.reduce((a,b)=>a+(b-mean)**2,0)/n);
   const pop=+h.pop||0,mk=pop?(1-(pop-1)/15):0.5;
   const o={
     spd:Math.round(clamp(50+all*42+mk*10,40,98)),
@@ -197,7 +199,8 @@ function derive(h){
   return o;
 }
 /* ---------- course & simulation ---------- */
-const L=2500,LAP=1667,FIN=0.2;
+/* 有馬は中山2500（1周半）。阪神1600外回りは向正面スタート・3〜4コーナー1回・直線約470m になるよう1周の長さを合わせる */
+const L=RC.dist||2500,LAP=L===2500?1667:L/0.7,FIN=0.2,MILE=L<2000;
 const uAt=d=>(((FIN-(L-d)/LAP)%1)+1)%1;
 const secOf=u=>u<0.3?0:u<0.5?1:u<0.8?2:3;
 const SECN=['ホームストレッチ','1〜2コーナー','向正面','3〜4コーナー'];
@@ -211,8 +214,8 @@ function makeRace(hs,g,w,seed,cond){
     const gp=g*0.06*(1-(+h.mud)/60)+g*0.12;
     const form=gauss(r)*0.16*(1.3-jk/100)*wet+((cond&&cond[h.no])||0)*0.035,late=gauss(r)*0.22*wet;
     const x={h,i,d:0,v:0,lane:i*0.85,tl:i*0.85,
-      cruise:16.45+(sp-70)*0.008-(wt(h)-55)*0.02-gp+form+(age===3?0.02:0)+((+h.nak||50)-50)*0.004,
-      pool:118+st*0.7-Math.max(0,age-6)*5,t:null,ex:false,
+      cruise:16.45+(MILE?0.75:0)+(sp-70)*0.008-(wt(h)-55)*0.02-gp+form+(age===3?0.02:0)+((+h.nak||50)-50)*0.004,
+      pool:(118+st*0.7-Math.max(0,age-6)*5)*(MILE?L/2500*1.12:1),t:null,ex:false,
       late,spurt:L-(480+(h.style>=2?110:0)+(jk-60)*2.2+gauss(r)*30*(1.2-jk/100))};
     x.stam=x.pool;return x});
   const fr=hs.filter(h=>(h.style|0)===0).length,pr=hs.filter(h=>(h.style|0)===1).length;
@@ -255,7 +258,7 @@ function step(rc,dt){
 /* ---------- 描画（なめらかなベクター描画。論理サイズ W×H を端末の解像度に合わせて拡大） ---------- */
 let el,q,cx,mx,W=480,H=270,opt={},db=null,SC=1;
 let sim={stats:{},ground:0,weather:0},rc=null,ord=[],seed=1,speed=1,last=0,mounted=false,lastRes=null,mcRes=null,selNo=1,camX=0,fx=[];
-const LS='arima-dotrace-v2';
+const LS=RC.ls('arima-dotrace-v2');
 const PX=5,NF=8;
 function shade(hex,f){const n=parseInt(String(hex).slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return`rgb(${m(r)},${m(g)},${m(b)})`}
 function fitCanvas(){const cv=q('cv'),cw=cv.clientWidth||W,dpr=Math.min(2,window.devicePixelRatio||1);SC=cw*dpr/W;const pw=Math.round(W*SC),ph=Math.round(H*SC);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}}
@@ -364,6 +367,7 @@ function field(){
   const list=demo?DEMO:real.map(h=>{const s=sim.stats[h.no]||{};const o={...DEF};
     ['age','sex','coat'].forEach(k=>{if(h[k]!=null&&h[k]!=='')o[k]=h[k]});
     if(h.runs&&!sim.stats[h.no]){const d=derive(h);if(d)Object.assign(o,d)}
+    if(h.style!=null&&!(sim.stats[h.no]&&sim.stats[h.no].style!=null))o.style=+h.style;
     Object.assign(o,s);return{...o,no:h.no,name:h.name||('（'+h.no+'番）'),jockey:h.jockey||'',runs:h.runs}});
   return{list,demo,missing:demo?0:real.filter(h=>!sim.stats[h.no]).length};
 }
@@ -374,9 +378,9 @@ function loadLocal(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.st
 let tSave=0,pend=false;
 function save(){try{localStorage.setItem(LS,JSON.stringify(sim))}catch(e){}
   if(!db)return;clearTimeout(tSave);pend=true;
-  tSave=setTimeout(async()=>{try{await db.doc('race/sim').set(sim)}catch(e){}finally{setTimeout(()=>pend=false,800)}},600)}
+  tSave=setTimeout(async()=>{try{await db.doc(RC.doc('race/sim')).set(sim)}catch(e){}finally{setTimeout(()=>pend=false,800)}},600)}
 function setDb(d){if(!d||db===d)return;db=d;
-  try{db.doc('race/sim').onSnapshot(s=>{if(s.exists&&!pend){const d=s.data();sim={stats:d.stats||{},ground:d.ground|0,weather:d.weather|0};try{localStorage.setItem(LS,JSON.stringify(sim))}catch(e){};update()}},()=>{})}catch(e){}}
+  try{db.doc(RC.doc('race/sim')).onSnapshot(s=>{if(s.exists&&!pend){const d=s.data();sim={stats:d.stats||{},ground:d.ground|0,weather:d.weather|0};try{localStorage.setItem(LS,JSON.stringify(sim))}catch(e){};update()}},()=>{})}catch(e){}}
 
 /* ---------- ui ---------- */
 function standings(){
@@ -428,7 +432,7 @@ function update(){if(!mounted)return;
 
 function draw(t){
   fitCanvas();cx.setTransform(SC,0,0,SC,0,0);
-  if(!rc){const F=field(),N=F.list.length;camX=L-2500-W/PX*0.55;scene(camX,2,sim.ground,sim.weather,t,false);
+  if(!rc){const F=field(),N=F.list.length;camX=-W/PX*0.55;scene(camX,2,sim.ground,sim.weather,t,false);
     const gx=W*0.55;cx.fillStyle='#8a8f96';cx.fillRect(gx+8,112,3,H-126);
     F.list.slice().forEach((h,i)=>{const l=i*0.9;drawHorse(h,N,(i*0.9)%6.28,gx,laneY(l),laneS(l),0)});
     cx.fillStyle='rgba(120,126,134,.85)';for(let i=0;i<N;i++){const l=i*0.9,y=laneY(l);cx.fillRect(gx+8,y-16*laneS(l),2.5,14*laneS(l))}
@@ -476,7 +480,7 @@ function start(again){const F=field();if(!F.list.length)return;if(!again||!seed)
 /* ---------- 仮想オッズと馬券 ---------- */
 const CONDN={'-2':['×','不安','cm2'],'-1':['△','いまひとつ','cm1'],'0':['－','普通','c0'],'1':['○','上向き','c1'],'2':['◎','好調','c2']};
 const BT={'単勝':[1,.8,0],'複勝':[1,.8,0],'枠連':[2,.775,0],'馬連':[2,.775,0],'ワイド':[2,.775,0],'馬単':[2,.75,1],'3連複':[3,.75,0],'3連単':[3,.725,1]};
-const WLS='arima-dotrace-wallet';
+const WLS=RC.ls('arima-dotrace-wallet');
 let card=null,bets=[],who='p1',pick=[],wal={p1:10000,p2:10000},mcJob=0;
 try{const w=JSON.parse(localStorage.getItem(WLS));if(w&&w.p1!=null)wal=w}catch(e){}
 const saveW=()=>{try{localStorage.setItem(WLS,JSON.stringify(wal))}catch(e){}};
@@ -493,7 +497,7 @@ function evalCond(h,F){
   if(R.length>=4){if(d>=0.12){sc+=1;why.push('近走上昇')}else if(d<=-0.12){sc-=1;why.push('近走不振')}}
   const last=R[R.length-1];if(last.fin<=3&&/\(G/.test(last.race)){sc+=0.5;why.push('前走好走')}else if(last.field>1&&last.fin>last.field*0.6){if(last.dist>=3000)why.push('前走は長距離で度外視');else{sc-=0.5;why.push('前走大敗')}}
   const day=s=>{const m=String(s||'').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);return m?Date.UTC(+m[1],m[2]-1,+m[3]):NaN};
-  const gap=(day((F.meta&&F.meta.date)||'2026-12-27')-day(last.date))/864e5;
+  const gap=(day((F.meta&&F.meta.date)||RC.date||'2026-12-27')-day(last.date))/864e5;
   if(gap>0){if(gap<=20){sc-=0.5;why.push('間隔が詰まる')}else if(gap>=120){sc-=1;why.push('休み明け')}else if(gap>=25&&gap<=63){sc+=0.25}}
   if(sim.ground>=2){if(h.mud>=65){sc+=1;why.push('道悪巧者')}else if(h.mud<=35){sc-=1;why.push('道悪は苦手')}}
   const jk=String(h.jockey||'').replace(/\s/g,''),key=jk.replace(/^[A-Z]\./,'');

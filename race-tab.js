@@ -111,9 +111,10 @@ const HTML=`
   <div class="ar-board"><h3>コース図</h3><canvas class="ar-mm" data-r="mm" width="200" height="100"></canvas><h3>順位（着差・確定後は上がり3F）</h3><ol class="ar-stand" data-r="stand"></ol></div>
 </div>
 <div class="ar-sec"><h3 data-r="pickh">2人の◎の結果</h3><div class="ar-picks" data-r="picks"></div><div class="ar-res" data-r="pres"></div></div>
-<div class="ar-sec"><h3>1000回走らせた勝率</h3>
-  <div class="ar-ctrl" style="margin:0 0 10px"><button data-r="mc">1000回シミュレーション</button><span class="ar-note" data-r="mcst"></span></div>
-  <div class="ar-bars" data-r="bars"><span class="ar-note" style="grid-column:1/-1">今の馬場・天候・状態で各馬の勝率（黄）と3着内率（緑）を出します。</span></div></div>
+<div class="ar-sec"><h3>1万回走らせた勝率</h3>
+  <div class="ar-ctrl" style="margin:0 0 10px"><button data-r="mc">1万回シミュレーション</button><span class="ar-note" data-r="mcst"></span></div>
+  <div class="ar-bars" data-r="bars"><span class="ar-note" style="grid-column:1/-1">今の馬場・天候・状態で各馬の勝率（黄）と3着内率（緑）を出します。スマホだと1分ほどかかります。</span></div>
+  <div class="ar-multi" data-r="multi" hidden></div></div>
 <div class="ar-sec"><h3>仮想オッズと馬券</h3>
   <p class="ar-note" data-r="onote">各馬の戦績から作った能力・馬場・天候・当日の状態を入れて600回走らせ、その勝率からオッズを出しています。状態（◎好調・○上向き・－普通・△いまひとつ・×不安）は、近走の内容、前走からの間隔、馬場との相性、騎手との相性から評価した固定の値で、オッズも固定です（馬場を変えると道悪の相性だけ見直します）。所持金はこの端末に保存され、下の「所持金を変える」で自由に設定できます。</p>
   <div class="ar-ctrl" style="margin:0 0 8px"><span class="ar-note" data-r="ost"></span></div>
@@ -375,21 +376,41 @@ function field(){
   return{list,demo,missing:demo?0:real.filter(h=>!sim.stats[h.no]).length};
 }
 function runMC(){
-  const F=field(),N=F.list.length;if(!N)return;const win=Array(N).fill(0),top3=Array(N).fill(0),T=1000;let k=0;q('mc').disabled=true;const cond=card&&card.key===fkey(F)?card.cond:null;
-  const chunk=()=>{for(let j=0;j<40&&k<T;j++,k++){const r=makeRace(F.list,sim.ground,sim.weather,k*7919+13,cond);let n=0;while(!r.done&&n++<3000)step(r,0.25);
-      r.order.forEach((x,p)=>{if(p===0)win[x.i]++;if(p<3)top3[x.i]++})}
-    q('mcst').textContent=`${k} / ${T} 回`;
-    if(k<T)setTimeout(chunk,0);else{q('mc').disabled=false;mcRes={win,top3,T};lastRes=null;showMC(F)}};
+  const F=field(),N=F.list.length;if(!N)return;const win=Array(N).fill(0),top3=Array(N).fill(0),T=10000,tri=[];let k=0;q('mc').disabled=true;q('multi').hidden=true;const cond=card&&card.key===fkey(F)?card.cond:null;
+  const chunk=()=>{const t0=performance.now();while(k<T&&performance.now()-t0<40){const r=makeRace(F.list,sim.ground,sim.weather,k*7919+13,cond);let n=0;while(!r.done&&n++<3000)step(r,0.25);
+      r.order.forEach((x,p)=>{if(p===0)win[x.i]++;if(p<3)top3[x.i]++});tri.push(r.order.slice(0,3).map(x=>x.i));k++}
+    q('mcst').textContent=`${k.toLocaleString()} / ${T.toLocaleString()} 回`;
+    if(k<T)setTimeout(chunk,0);else{q('mc').disabled=false;mcRes={win,top3,T,tri};lastRes=null;showMC(F)}};
   chunk();
 }
 function showMC(F){
   const{win,top3,T}=mcRes,N=F.list.length,idx=[...Array(N).keys()].sort((a,b)=>win[b]-win[a]||top3[b]-top3[a]);
   q('bars').innerHTML='<span class="ar-h">馬</span><span class="ar-h"></span><span class="ar-h ar-num">勝率</span><span class="ar-h ar-num">3着内</span>'+idx.map(i=>{const h=F.list[i],[wc,tc]=wk(h.no,N);
     return`<span class="ar-nm"><span class="ar-wk" style="background:${wc};color:${tc}">${h.no}</span>${esc(h.name)}</span><span class="ar-bar"><s style="width:${top3[i]/T*100}%"></s><i style="width:${win[i]/T*100}%"></i></span><span class="ar-num">${(win[i]/T*100).toFixed(1)}%</span><span class="ar-num">${(top3[i]/T*100).toFixed(1)}%</span>`}).join('');
-  q('mcst').textContent=`馬場${['良','稍重','重','不良'][sim.ground]}・${['晴','曇','雨','雪'][sim.weather]}で${T}回`;
-  picksUI();
+  q('mcst').textContent=`馬場${['良','稍重','重','不良'][sim.ground]}・${['晴','曇','雨','雪'][sim.weather]}で${T.toLocaleString()}回`;
+  showMulti(F);picksUI();
 }
-function resetMC(){try{q('bars').innerHTML='<span class="ar-note" style="grid-column:1/-1">今の馬場・天候・状態で各馬の勝率（黄）と3着内率（緑）を出します。</span>';q('mcst').textContent=''}catch(e){}}
+/* 3連単 1・2着ながしマルチ：3着内率の上位6頭から、2頭そろって3着内に来た回数が最も多い組を軸、残り4頭を相手に（24点） */
+function showMulti(F){
+  const el=q('multi'),{top3,T,tri}=mcRes||{};if(!el)return;if(!tri||F.list.length<6){el.hidden=true;return}
+  const six=[...F.list.keys()].sort((a,b)=>top3[b]-top3[a]).slice(0,6);let best=null;
+  for(let a=0;a<6;a++)for(let b=a+1;b<6;b++){const A=six[a],B=six[b],rest=six.filter(x=>x!==A&&x!==B);let both=0,hit=0;
+    for(const t of tri){if(t.includes(A)&&t.includes(B)){both++;if(rest.some(x=>t.includes(x)))hit++}}
+    if(!best||hit>best.hit)best={A,B,rest,both,hit}}
+  const no=i=>F.list[i].no,N=F.list.length,badge=i=>{const[wc,tc]=wk(no(i),N);return`<span class="ar-wk" style="background:${wc};color:${tc}">${no(i)}</span>`};
+  const ax=[best.A,best.B].sort((a,b)=>no(a)-no(b)),aite=best.rest.slice().sort((a,b)=>no(a)-no(b)),pts=[];
+  for(const c of aite)for(const o of perms([ax[0],ax[1],c]))pts.push(o.map(no));
+  const pc=x=>(x/T*100).toFixed(1)+'%';
+  el.innerHTML=`<h4 style="margin:14px 0 6px">3連単 1・2着ながしマルチ（上位6頭・${pts.length}点）</h4>
+   <div class="ar-note" style="margin-bottom:6px">3着内率の上位6頭から、2頭そろって3着内に入った回数が最も多い組を軸にしています。</div>
+   <div style="display:grid;grid-template-columns:max-content 1fr;gap:4px 10px;align-items:center;font-size:14px">
+    <b>軸</b><span>${ax.map(i=>`${badge(i)} ${esc(F.list[i].name)}（3着内 ${pc(top3[i])}）`).join('<br>')}</span>
+    <b>相手</b><span>${aite.map(i=>`${badge(i)} ${esc(F.list[i].name)}（3着内 ${pc(top3[i])}）`).join('<br>')}</span></div>
+   <p style="margin:8px 0 4px;font-size:14px">シミュでの的中率 <b>${pc(best.hit)}</b>（軸2頭がそろって3着内 ${pc(best.both)}）・100円ずつで${(pts.length*100).toLocaleString()}円</p>
+   <details><summary class="ar-note">買い目${pts.length}点を見る</summary><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2px 8px;font-size:14px;font-variant-numeric:tabular-nums;margin-top:6px">${pts.map(o=>`<span>${o.join('→')}</span>`).join('')}</div></details>`;
+  el.hidden=false;
+}
+function resetMC(){try{q('multi').hidden=true;q('bars').innerHTML='<span class="ar-note" style="grid-column:1/-1">今の馬場・天候・状態で各馬の勝率（黄）と3着内率（緑）を出します。</span>';q('mcst').textContent=''}catch(e){}}
 function preds2(){const p=(opt.getPreds&&opt.getPreds())||{},H=(opt.getHorses&&opt.getHorses())||[];return['p1','p2'].map(k=>{const d=p[k]||{};const no=Object.entries(d.marks||{}).find(([,m])=>m==='◎');const h=no&&H.find(x=>x.no===+no[0]);return h?h.name:null})}
 function preds(){const p=(opt.getPreds&&opt.getPreds())||{};
   return['p1','p2'].map((k,i)=>{const d=p[k]||{};const no=Object.entries(d.marks||{}).find(([,m])=>m==='◎');return{name:d.name||(i?'予想者B':'予想者A'),pick:no?+no[0]:null,col:i?'var(--ar-p2)':'var(--ar-p1)'}})}

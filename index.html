@@ -22,6 +22,7 @@ h1,h2,.disp{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-
 .hero:after{content:"";display:block;height:10px;margin:22px calc(-1*max(5vw,16px)) 0;background:repeating-linear-gradient(90deg,#fff 0 46px,#fff 46px 52px,transparent 52px 60px),#fff;border-top:3px solid #fff;border-bottom:3px solid #0b3420}
 .hero h1{font-size:clamp(30px,6vw,50px);line-height:1.05;margin:0;text-wrap:balance}
 .hero p{margin:8px 0 0;opacity:.9}
+.rsel{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}.rsel button{font:inherit;font-weight:700;font-size:14px;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #fff;background:transparent;color:#fff;cursor:pointer}.rsel button[aria-pressed=true]{background:#fff;color:var(--turf)}
 .wrap{max-width:1240px;margin:0 auto;padding:20px max(5vw,16px) 60px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
 .tabs button,.btn{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--turf);background:var(--card);color:var(--ink);cursor:pointer}
@@ -84,12 +85,15 @@ th{font-size:13px;color:var(--mute);font-weight:700}
 @media(prefers-reduced-motion:no-preference){.mk,.tabs button{transition:background .15s,color .15s}}
 </style>
 <link rel="stylesheet" href="data-tab.css">
+<script src="races.js"></script>
 </head>
 <body>
 <header class="hero">
-  <h1>有馬記念 2人予想帳</h1>
-  <p>中山 芝2500m ／ 2人で予想、データで検討、シミュレーションレースで占う</p>
+  <div class="rsel" role="group" aria-label="レースを選ぶ"><button data-race="hjf">阪神JF 12/13</button><button data-race="arima">有馬記念 12/27</button></div>
+  <h1 id="heroT">有馬記念 2人予想帳</h1>
+  <p id="heroS">中山 芝2500m ／ 2人で予想、データで検討、シミュレーションレースで占う</p>
 </header>
+<script>{const R=window.RACE;if(R){document.title=R.title;document.getElementById('heroT').textContent=R.title;document.getElementById('heroS').textContent=R.sub;document.querySelectorAll('[data-race]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.race===R.id));document.querySelector('.rsel').addEventListener('click',e=>{const b=e.target.closest('[data-race]');if(b)R.switchTo(b.dataset.race)})}}</script>
 <main class="wrap">
   <nav class="tabs" role="tablist">
     <button role="tab" data-v="input" aria-selected="true">予想</button>
@@ -159,6 +163,7 @@ th{font-size:13px;color:var(--mute);font-weight:700}
 <script src="firebase-config.js"></script>
 <script src="data-sample-2025.js"></script>
 <script src="data-2026-pred.js"></script>
+<script>if(window.RACE&&RACE.id!=='arima'){delete window.ARIMA_S2025;delete window.ARIMA_P2026}</script>
 <script src="data-tab.js"></script>
 <script src="race-tab.js"></script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),.hd-stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -177,7 +182,8 @@ let me='p1', db=null, view='input', dbKind='';
 function blank(n){return {name:n,marks:{},bets:[],memo:''}}
 
 // ---- 保存（共有DB、使えなければこの端末のみ） ----
-const LS='arima2026-v1';
+const RC=window.RACE||{id:'arima',doc:p=>p,ls:k=>k};
+const LS=RC.ls('arima2026-v1');
 function local(){try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(e){return null}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({horses,P}))}catch(e){}}
 try{me=localStorage.getItem(LS+'-me')||'p1'}catch(e){}
@@ -189,7 +195,7 @@ function save(key){
   timers[key]=setTimeout(async()=>{
     try{
       const data=key==='horses'?{horses}:{...P[key],updatedAt:Date.now()};
-      await db.doc(key==='horses'?'race/entries':'preds/'+key).set(data);
+      await db.doc(RC.doc(key==='horses'?'race/entries':'preds/'+key)).set(data);
       setStatus('共有保存済み');
     }catch(e){setStatus('保存できませんでした（閲覧のみの権限かもしれません）')}
     finally{setTimeout(()=>{pending[key]=false},800)}
@@ -281,15 +287,18 @@ if(window.ArimaDataTab) MODS.data=window.ArimaDataTab;
 // レース部品：データタブの horsedata（年齢・性・毛色）を馬名でマージして渡す
 let hdata={};
 const keyOf=name=>'h_'+Array.from(new TextEncoder().encode(String(name).trim())).map(b=>b.toString(16).padStart(2,'0')).join('');
-function raceHorses(){return sorted().filter(h=>String(h.name||'').trim()).map(h=>{const d=hdata[keyOf(h.name)]||{};const o={no:h.no,name:h.name,jockey:h.jockey};
-  if(d.age)o.age=+d.age; if(d.sex)o.sex=d.sex==='せん'?'セ':d.sex; if(d.color)o.coat=d.color; if(d.runs)o.runs=d.runs; if(d.pop)o.pop=+d.pop; return o})}
+const SEEDD={};(RC.data&&RC.data.horses||[]).forEach(h=>SEEDD[keyOf(h.name)]=h);
+function raceHorses(){return sorted().filter(h=>String(h.name||'').trim()).map(h=>{const k=keyOf(h.name),d={...(SEEDD[k]||{}),...(hdata[k]||{})};const o={no:h.no,name:h.name,jockey:h.jockey};
+  if(d.age)o.age=+d.age; if(d.sex)o.sex=d.sex==='せん'?'セ':d.sex; if(d.color)o.coat=d.color; if(d.runs)o.runs=d.runs; if(d.pop)o.pop=+d.pop; if(d.style!=null)o.style=+d.style; return o})}
 if(window.ArimaRace){try{window.ArimaRace.mount($('raceMount'),{getHorses:raceHorses,getPreds:()=>P})}catch(e){$('raceMount').innerHTML='<div class="empty">レースを読み込めませんでした。</div>'}}
 MODS.race={render(){}};
 function render(){try{window.ArimaRace?.update()}catch(e){}
   if(view==='input')renderInput();else if(view==='compare')renderCompare();else if(view==='horses')renderHorses();else MODS[view]?.render?.({horses:sorted(),P,db,root:$('v-'+view)})}
 
 // ---- 起動 ----
+const SEED=(RC.data&&RC.data.horses||[]).map(h=>({no:h.no,name:h.name,jockey:h.jockey}));
 const L=local(); if(L){horses=L.horses||[];P={p1:{...blank('予想者A'),...L.P?.p1},p2:{...blank('予想者B'),...L.P?.p2}}}
+if(!horses.length&&SEED.length) horses=SEED.map(h=>({...h}));
 show(location.hash.slice(1));
 setStatus('この端末に一時保存中');
 const to=setTimeout(()=>{if(!db) setStatus('共有保存に接続できません。この端末だけに保存しています')},10000);
@@ -316,8 +325,8 @@ async function firebaseDb(cfg){
     try{window.ArimaRace?.setDb(db)}catch(e){}
     db.collection('horsedata').onSnapshot(s=>{const m={};s.docs.forEach(x=>m[x.id]=x.data());hdata=m;try{window.ArimaRace?.update()}catch(e){}},()=>{});
     const busy=()=>document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    db.doc('race/entries').onSnapshot(s=>{if(s.exists&&!pending.horses){horses=s.data().horses||[];saveLocal();if(!(view==='horses'&&busy()))render()}},()=>setStatus('出走馬の読み込みに失敗しました'));
-    for(const k of ['p1','p2']) db.doc('preds/'+k).onSnapshot(s=>{if(!s.exists||pending[k])return;const d=s.data();P={...P,[k]:{...blank(k==='p1'?'予想者A':'予想者B'),...d}};saveLocal();render()},()=>setStatus('予想の読み込みに失敗しました'));
+    db.doc(RC.doc('race/entries')).onSnapshot(s=>{if(!s.exists&&SEED.length&&!pending.horses){horses=SEED.map(h=>({...h}));save('horses');render();return}if(s.exists&&!pending.horses){horses=s.data().horses||[];saveLocal();if(!(view==='horses'&&busy()))render()}},()=>setStatus('出走馬の読み込みに失敗しました'));
+    for(const k of ['p1','p2']) db.doc(RC.doc('preds/'+k)).onSnapshot(s=>{if(!s.exists||pending[k])return;const d=s.data();P={...P,[k]:{...blank(k==='p1'?'予想者A':'予想者B'),...d}};saveLocal();render()},()=>setStatus('予想の読み込みに失敗しました'));
   }catch(e){clearTimeout(to);setStatus('共有保存に接続できません。この端末だけに保存しています')}
 })();
 }

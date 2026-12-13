@@ -8,15 +8,17 @@
 // DBが無いときは localStorage(arima-horsedata-v2) に退避。
 (function(){
 'use strict';
+const RC=window.RACE||{id:'arima',name:'有馬記念',doc:p=>p,ls:k=>k,dist:2500,venue:'中山',course:'中山芝2500 右'};
 const S2025=window.ARIMA_S2025||{meta:{},horses:[]};
 const P2026=()=>window.ARIMA_P2026&&Array.isArray(window.ARIMA_P2026.horses)?window.ARIMA_P2026:null;
 const SET=()=>mode==='s2025'?S2025:mode==='p2026'?P2026():null; // 見るだけのデータ
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const keyOf=name=>'h_'+Array.from(new TextEncoder().encode(String(name).trim())).map(b=>b.toString(16).padStart(2,'0')).join('');
+const SEED={};(RC.data&&RC.data.horses||[]).forEach(h=>SEED[keyOf(h.name)]=h); // 調べておいた出走馬データ（入力した詳細が優先）
 
 // ---------- 解析 ----------
 const LEFT=/東京|中京|新潟|メイダン|レパーズタウン|キングアブドゥル|ヨーク|川崎|船橋|盛岡|フレミントン/;
-const G1=/\(GI\)|\(G1\)|Jpn1|JpnI\b|有馬記念|皐月賞|東京優駿|日本ダービー|菊花賞|天皇賞|ジャパンC|ジャパンカップ|宝塚記念|エリザベス女王杯|ホープフル|大阪杯|チャンピオンズC|チャンピオンズカップ|フェブラリー|朝日杯フューチュリティ|安田記念|マイルCS|マイルチャンピオンシップ|凱旋門|オークス|桜花賞|秋華賞|ヴィクトリアマイル|NHKマイル|スプリンターズ|高松宮/;
+const G1=/\(GI\)|\(G1\)|Jpn1|JpnI\b|有馬記念|阪神ジュベナイル|皐月賞|東京優駿|日本ダービー|菊花賞|天皇賞|ジャパンC|ジャパンカップ|宝塚記念|エリザベス女王杯|ホープフル|大阪杯|チャンピオンズC|チャンピオンズカップ|フェブラリー|朝日杯フューチュリティ|安田記念|マイルCS|マイルチャンピオンシップ|凱旋門|オークス|桜花賞|秋華賞|ヴィクトリアマイル|NHKマイル|スプリンターズ|高松宮/;
 function parseRuns(txt){
   return String(txt||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
     const f=l.split(/[,\t]/).map(s=>s.trim());
@@ -36,7 +38,7 @@ const COLS=[
  ['芝/ダ','芝',r=>r.surf==='芝'],['芝/ダ','ダ',r=>r.surf==='ダ'],
  ['距離','〜1600',r=>dGrp(r.dist)==='〜1600'],['距離','〜2000',r=>dGrp(r.dist)==='1700〜2000'],['距離','〜2400',r=>dGrp(r.dist)==='2100〜2400'],['距離','2500〜',r=>dGrp(r.dist)==='2500〜'],
  ['回り','右',r=>r.venue&&!LEFT.test(r.venue)],['回り','左',r=>LEFT.test(r.venue)],
- ['場','中山',r=>r.venue==='中山'],
+ ['場',RC.venue,r=>r.venue===RC.venue],
  ['馬場','良',r=>gGrp(r.going)==='良'],['馬場','稍重',r=>gGrp(r.going)==='稍重'],['馬場','重不良',r=>gGrp(r.going)==='重・不良'],
  ['天候','晴',r=>wGrp(r.weather)==='晴'],['天候','曇',r=>wGrp(r.weather)==='曇'],['天候','雨雪',r=>wGrp(r.weather)==='雨'],
  ['格','G1',r=>r.g1]
@@ -47,7 +49,7 @@ const pct=x=>Math.round(x*100)+'%';
 // 簡易適性スコア：今回の条件に近いレースの複勝率を、件数が少ないほど馬の芝全体の複勝率へ寄せて重み付け平均（0〜100）
 function fit(h,cond){
   const turf=h.R.filter(r=>r.surf==='芝');const base=rec(turf.length?turf:h.R).top3;
-  const parts=[[.25,r=>r.surf==='芝'&&r.dist&&Math.abs(r.dist-2500)<=300],[.15,r=>r.surf==='芝'&&r.venue&&!LEFT.test(r.venue)],[.15,r=>r.venue==='中山'&&r.surf==='芝'],[.2,r=>r.surf==='芝'&&gGrp(r.going)===gGrp(cond.going)],[.1,r=>r.surf==='芝'&&wGrp(r.weather)===wGrp(cond.weather)],[.15,r=>r.g1]];
+  const parts=[[.25,r=>r.surf==='芝'&&r.dist&&Math.abs(r.dist-RC.dist)<=(RC.dist<=1800?200:300)],[.15,r=>r.surf==='芝'&&r.venue&&!LEFT.test(r.venue)],[.15,r=>r.venue===RC.venue&&r.surf==='芝'],[.2,r=>r.surf==='芝'&&gGrp(r.going)===gGrp(cond.going)],[.1,r=>r.surf==='芝'&&wGrp(r.weather)===wGrp(cond.weather)],[.15,r=>r.g1]];
   let s=0;for(const [w,fn] of parts){const o=rec(h.R.filter(fn));s+=w*((o.top3*o.n+base*2)/(o.n+2))}
   return Math.round(s*100);
 }
@@ -59,7 +61,7 @@ const HEAT=['#e3f1e5','#b7dcbe','#7fbf92','#3f9562','#1a6b40','#0f4d2e'];
 const heatC=x=>HEAT[Math.min(5,Math.floor(x*6))];
 
 // ---------- 状態 ----------
-const LS='arima-horsedata-v2';
+const LS=RC.ls('arima-horsedata-v2');
 let root=null,ctx={horses:[],db:null},mode='live',chosen=false,sub='list',sel=null,sortKey='no',showRes=false,subscribed=false,dbState='local';
 let details={},cond={weather:'晴',going:'良'};
 try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){details=j.details||{};cond={...cond,...j.cond}}}catch(e){}
@@ -69,22 +71,23 @@ function horses(){
   let list;
   if(SET())list=SET().horses.map(h=>({...h}));
   else{const ent=(ctx.horses||[]).filter(e=>e&&String(e.name||'').trim());const n=(ctx.horses||[]).length;
-    list=ent.map(e=>({...(details[keyOf(e.name)]||{}),no:e.no,name:String(e.name).trim(),jockey:e.jockey||'',waku:wakuOf(e.no,n)}))}
+    list=ent.map(e=>({...(SEED[keyOf(e.name)]||{}),...(details[keyOf(e.name)]||{}),no:e.no,name:String(e.name).trim(),jockey:e.jockey||'',waku:wakuOf(e.no,n)}))}
   return list.map(h=>({...h,R:parseRuns(h.runs).sort((a,b)=>a.date.localeCompare(b.date))})).sort((a,b)=>(a.no||99)-(b.no||99));
 }
 
 // ---------- 画面 ----------
 function shell(H){
   const c=curCond();
-  const subTxt=mode==='s2025'?'2025年 第70回有馬記念（12月28日・晴・良）の16頭で表示中':mode==='p2026'?`2026年の予想メンバー ${H.length}頭（出走確定前の予想。騎手は予想、馬番は仮）`:`今年の出走馬 ${H.length}頭 ・ ${dbState==='db'?'詳細データは2人で共有':'詳細データはこの端末に保存'}`;
+  const subTxt=mode==='s2025'?'2025年 第70回有馬記念（12月28日・晴・良）の16頭で表示中':mode==='p2026'?`2026年の予想メンバー ${H.length}頭（出走確定前の予想。騎手は予想、馬番は仮）`:RC.data&&mode==='live'?`${RC.name}の出走馬 ${H.length}頭（枠順確定。単勝は${RC.data.meta.oddsAt}）`:`今年の出走馬 ${H.length}頭 ・ ${dbState==='db'?'詳細データは2人で共有':'詳細データはこの端末に保存'}`;
   return `<div class="hd-head"><h2>出走馬データ</h2><p class="hd-sub">${esc(subTxt)}</p>
-   <div class="hd-yr"><button data-hd-y="live" aria-pressed="${mode==='live'}">今年</button>${P2026()?`<button data-hd-y="p2026" aria-pressed="${mode==='p2026'}">2026年予想メンバー</button>`:''}<button data-hd-y="s2025" aria-pressed="${mode==='s2025'}">2025年サンプル</button></div>
-   <div class="hd-cond"><label>コース<input value="中山芝2500 右" readonly></label>
+   <div class="hd-yr"${!P2026()&&!S2025.horses.length?' hidden':''}><button data-hd-y="live" aria-pressed="${mode==='live'}">今年</button>${P2026()?`<button data-hd-y="p2026" aria-pressed="${mode==='p2026'}">2026年予想メンバー</button>`:''}${S2025.horses.length?`<button data-hd-y="s2025" aria-pressed="${mode==='s2025'}">2025年サンプル</button>`:''}</div>
+   <div class="hd-cond"><label>コース<input value="${esc(RC.course)}" readonly></label>
     <label>天候<select data-hd-c="weather"${mode==='s2025'?' disabled':''}>${['晴','曇','雨'].map(v=>`<option${v===c.weather?' selected':''}>${v}</option>`).join('')}</select></label>
     <label>馬場<select data-hd-c="going"${mode==='s2025'?' disabled':''}>${['良','稍重','重','不良'].map(v=>`<option${v===c.going?' selected':''}>${v}</option>`).join('')}</select></label></div></div>
   <div class="hd-sub-tabs" role="tablist">${[['list','一覧'],['heat','適性表'],['horse','馬ごと'],['edit','入力']].map(([k,l])=>`<button role="tab" data-hd-t="${k}" aria-selected="${sub===k}">${l}</button>`).join('')}</div>
   <div id="hd-body">${sub==='list'?vList(H):sub==='heat'?vHeat(H):sub==='horse'?vHorse(H):vEdit(H)}</div>
   ${mode==='p2026'?`<p class="hd-note">予想メンバーは、ファン投票の中間発表と想定記事（2026年12月6〜9日時点）からの予想です。騎手は予想、馬番・枠は仮。戦績はYahoo!スポーツ競馬・JRA資料・結果記事からの転記で、海外馬などは主要レースのみです。天候・馬場が空欄の戦績は適性表の該当列に入りません。</p>`:''}
+  ${RC.data&&mode==='live'?`<p class="hd-note">出典：<a href="https://winsight.jp/race/bachu?rc=2026121309050411">WIN!SIGHT 阪神JF 馬柱</a>（12月12日取得、単勝・人気は前売り時点）。前走までの戦績は天気・馬場が未取得のため、適性表の馬場・天候の列には入りません。</p>`:''}
   ${mode==='s2025'?`<p class="hd-note">サンプルの出典：<a href="https://www.jra.go.jp/datafile/seiseki/g1/arima/result/arima2025.html">JRA 有馬記念2025 成績</a>、netkeiba・m-jockeyの各馬戦績（2025年12月27日以前の出走）。空欄は未取得。メルボルンC・インターナショナルSは頭数・馬場が未取得。</p>`:''}`;
 }
 function emptyMsg(){return `<div class="hd-empty"><p><b>今年の出走馬がまだありません。</b><br>「出走馬」タブで馬番・馬名・騎手を入れると、ここに並びます。詳細は「入力」で追加できます。</p><div class="hd-bar" style="justify-content:center">${P2026()?`<button data-hd-y="p2026">2026年予想メンバーを見る</button>`:''}<button data-hd-y="s2025">2025年サンプルで試す</button></div></div>`}
@@ -94,12 +97,12 @@ function vList(H){
   const k=sortKey,s=[...H].sort((a,b)=>k==='fit'?b.F-a.F:k==='top3'?b.T.top3-a.T.top3:k==='pop'?(a.pop||99)-(b.pop||99):k==='age'?(a.age||0)-(b.age||0):(a.no||99)-(b.no||99));
   return `<div class="hd-bar"><label class="hd-note" for="hd-sort">並び順</label><select id="hd-sort">${[['no','馬番'],['fit','簡易適性スコア'],['top3','通算複勝率'],['pop','人気'],['age','年齢']].map(([v,l])=>`<option value="${v}"${v===k?' selected':''}>${l}</option>`).join('')}</select>${mode==='s2025'?`<button data-hd-res aria-pressed="${showRes}">${showRes?'結果を隠す':'結果を見る'}</button>`:''}</div>
   <div class="hd-cards">${s.map(h=>{const last=h.R.slice(-5);const noData=!h.R.length;return `<article class="hd-card" data-hd-card="${esc(h.no)}">
-   <div class="hd-top">${wk(h)}<div><div class="hd-nm">${esc(h.name)}${showRes&&mode==='s2025'&&h.res?`<span class="hd-res">${esc(h.res.fin)}着</span>`:''}</div><div class="hd-meta">${[h.sex&&h.age?esc(h.sex)+esc(h.age):'',h.kg?esc(h.kg)+'kg':'',esc(h.jockey),h.pop?esc(h.pop)+'人気':''].filter(Boolean).join(' · ')||'詳細未入力'}</div></div>
+   <div class="hd-top">${wk(h)}<div><div class="hd-nm">${esc(h.name)}${showRes&&mode==='s2025'&&h.res?`<span class="hd-res">${esc(h.res.fin)}着</span>`:''}</div><div class="hd-meta">${[h.sex&&h.age?esc(h.sex)+esc(h.age):'',h.kg?esc(h.kg)+'kg':'',esc(h.jockey),h.pop?esc(h.pop)+'人気':'',h.odds?esc(h.odds)+'倍':''].filter(Boolean).join(' · ')||'詳細未入力'}</div></div>
    <div class="hd-rk">適性<br><b>${noData?'–':h.F}</b></div></div>
    <div class="hd-meter"><i style="width:${noData?0:h.F}%"></i></div>
    ${noData?`<p class="hd-note" style="margin:6px 0 0">戦績が未入力です（「入力」から追加）</p>`:`<div class="hd-row2"><span>通算 ${h.T.n}戦 ${recStr(h.T)}</span><span>複勝率 ${pct(h.T.top3)}</span></div>
    <div class="hd-chips"><span class="hd-note" style="align-self:center">近走</span>${last.map(r=>`<span class="hd-chip ${r.fin===1?'w':r.fin&&r.fin<=3?'p':''}">${r.fin??'消'}</span>`).join('')}</div>`}</article>`}).join('')}</div>
-  <p class="hd-note">適性スコアは、今回の条件（芝2500m前後・右回り・中山・選んだ馬場と天候・G1）に近いレースの複勝率を、件数が少ない条件ほど馬の芝全体の複勝率に寄せて重み付けした簡易の目安です。強さの順位ではありません。近走の「消」は取消・中止。カードをタップで詳細。</p>`;
+  <p class="hd-note">適性スコアは、今回の条件（芝${RC.dist}m前後・右回り・${RC.venue}・選んだ馬場と天候・G1）に近いレースの複勝率を、件数が少ない条件ほど馬の芝全体の複勝率に寄せて重み付けした簡易の目安です。強さの順位ではありません。近走の「消」は取消・中止。カードをタップで詳細。</p>`;
 }
 function vHeat(H){
   if(!H.length)return emptyMsg();
@@ -172,7 +175,7 @@ function bulkPanel(){return `<div class="hd-panel"><h3>まとめて読み込み�
    <div class="hd-bar" style="margin-top:8px"><button data-hd-imp>読み込む</button><button data-hd-exp>書き出す</button><button data-hd-copy>コピー</button></div><div class="hd-status" id="hd-st2"></div></div>`}
 
 // ---------- 描画 ----------
-function draw(){if(!root)return;if(!chosen)mode=(ctx.horses||[]).some(e=>e&&String(e.name||'').trim())?'live':(P2026()?'p2026':'s2025');root.innerHTML=`<div class="hd">${shell(horses())}</div>`;if(sub==='horse')drawTrend()}
+function draw(){if(!root)return;if(!chosen)mode=RC.data?'live':(ctx.horses||[]).some(e=>e&&String(e.name||'').trim())?'live':(P2026()?'p2026':'s2025');root.innerHTML=`<div class="hd">${shell(horses())}</div>`;if(sub==='horse')drawTrend()}
 const busy=()=>root&&root.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
 
 // ---------- 保存 ----------
@@ -205,11 +208,11 @@ function bind(el){
       const j=JSON.parse(root.querySelector('#hd-bulk').value);const arr=Array.isArray(j)?j:j.horses;if(!Array.isArray(arr))throw new Error('horses が見つかりません');
       const ok=arr.filter(h=>h&&String(h.name||'').trim());
       for(const h of ok){const o={};DET.forEach(k=>{if(h[k]!=null)o[k]=h[k]});await saveDetail(String(h.name).trim(),o)}
-      if(root.querySelector('#hd-repl').checked){if(!ctx.db)throw new Error('出走馬の置き換えは共有データにつながっている時だけできます。詳細データは保存済みです');await ctx.db.doc('race/entries').set({horses:ok.map(h=>({no:Number(h.no)||0,name:String(h.name).trim(),jockey:h.jockey||''}))})}
+      if(root.querySelector('#hd-repl').checked){if(!ctx.db)throw new Error('出走馬の置き換えは共有データにつながっている時だけできます。詳細データは保存済みです');await ctx.db.doc(RC.doc('race/entries')).set({horses:ok.map(h=>({no:Number(h.no)||0,name:String(h.name).trim(),jockey:h.jockey||''}))})}
       draw();const s2=root.querySelector('#hd-st2');if(s2)s2.textContent=`${ok.length}頭分を読み込みました。`}catch(err){st.textContent='読み込めませんでした：'+err.message}return}
   });
   el.addEventListener('change',e=>{const t=e.target;if(t.id==='hd-sort'){sortKey=t.value;draw()}
-    if(t.dataset.hdC){cond={...cond,[t.dataset.hdC]:t.value};saveLocal();if(ctx.db)ctx.db.doc('race/conditions').set(cond).catch(()=>{});draw()}});
+    if(t.dataset.hdC){cond={...cond,[t.dataset.hdC]:t.value};saveLocal();if(ctx.db)ctx.db.doc(RC.doc('race/conditions')).set(cond).catch(()=>{});draw()}});
   el.addEventListener('mouseover',e=>{const t=e.target.closest('[data-hd-tip]');if(t)showTip(t)});
   el.addEventListener('mouseout',e=>{if(e.target.closest('[data-hd-tip]'))tip.style.display='none'});
   new ResizeObserver(()=>{if(sub==='horse')drawTrend()}).observe(el);
@@ -217,7 +220,7 @@ function bind(el){
 function subscribe(db){
   if(subscribed||!db)return;subscribed=true;
   db.collection('horsedata').onSnapshot(snap=>{if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;const m={};snap.docs.forEach(d=>{const v=d.data();m[d.id]={...v}});details=m;dbState='db';saveLocal();if(!busy())draw()},()=>{dbState='local';if(!busy())draw()});
-  db.doc('race/conditions').onSnapshot(s=>{if(s.exists){cond={...cond,...s.data()};saveLocal();if(!busy())draw()}},()=>{});
+  db.doc(RC.doc('race/conditions')).onSnapshot(s=>{if(s.exists){cond={...cond,...s.data()};saveLocal();if(!busy())draw()}},()=>{});
 }
 
 window.ArimaDataTab={render(c){

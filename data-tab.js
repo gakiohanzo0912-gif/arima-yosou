@@ -44,6 +44,7 @@ const COLS=[
  ['格','G1',r=>r.g1]
 ];
 function rec(runs){const v=runs.filter(r=>r.fin);const a=[0,0,0,0];v.forEach(r=>a[Math.min(r.fin,4)-1]++);const n=v.length;return {a,n,win:n?a[0]/n:0,top3:n?(a[0]+a[1]+a[2])/n:0}}
+const popLb=()=>mode==='live'&&RC.data&&RC.data.meta.popLabel||''; // 発売前の人気は「想定」を付ける
 const recStr=o=>o.a.join('-');
 const pct=x=>Math.round(x*100)+'%';
 // 簡易適性スコア：今回の条件に近いレースの複勝率を、件数が少ないほど馬の芝全体の複勝率へ寄せて重み付け平均（0〜100）
@@ -78,7 +79,7 @@ function horses(){
 // ---------- 画面 ----------
 function shell(H){
   const c=curCond();
-  const subTxt=mode==='s2025'?'2025年 第70回有馬記念（12月28日・晴・良）の16頭で表示中':mode==='p2026'?`2026年の予想メンバー ${H.length}頭（出走確定前の予想。騎手は予想、馬番は仮）`:RC.data&&mode==='live'?`${RC.name}の出走馬 ${H.length}頭（枠順確定。単勝は${RC.data.meta.oddsAt}）`:`今年の出走馬 ${H.length}頭 ・ ${dbState==='db'?'詳細データは2人で共有':'詳細データはこの端末に保存'}`;
+  const subTxt=mode==='s2025'?'2025年 第70回有馬記念（12月28日・晴・良）の16頭で表示中':mode==='p2026'?`2026年の予想メンバー ${H.length}頭（出走確定前の予想。騎手は予想、馬番は仮）`:RC.data&&mode==='live'?`${RC.name}の出走馬 ${H.length}頭（${RC.data.meta.sub}）`:`今年の出走馬 ${H.length}頭 ・ ${dbState==='db'?'詳細データは2人で共有':'詳細データはこの端末に保存'}`;
   return `<div class="hd-head"><h2>出走馬データ</h2><p class="hd-sub">${esc(subTxt)}</p>
    <div class="hd-yr"${!P2026()&&!S2025.horses.length?' hidden':''}><button data-hd-y="live" aria-pressed="${mode==='live'}">今年</button>${P2026()?`<button data-hd-y="p2026" aria-pressed="${mode==='p2026'}">2026年予想メンバー</button>`:''}${S2025.horses.length?`<button data-hd-y="s2025" aria-pressed="${mode==='s2025'}">2025年サンプル</button>`:''}</div>
    <div class="hd-cond"><label>コース<input value="${esc(RC.course)}" readonly></label>
@@ -87,7 +88,7 @@ function shell(H){
   <div class="hd-sub-tabs" role="tablist">${[['list','一覧'],['heat','適性表'],['horse','馬ごと'],['edit','入力']].map(([k,l])=>`<button role="tab" data-hd-t="${k}" aria-selected="${sub===k}">${l}</button>`).join('')}</div>
   <div id="hd-body">${sub==='list'?vList(H):sub==='heat'?vHeat(H):sub==='horse'?vHorse(H):vEdit(H)}</div>
   ${mode==='p2026'?`<p class="hd-note">予想メンバーは、ファン投票の中間発表と想定記事（2026年12月6〜9日時点）からの予想です。騎手は予想、馬番・枠は仮。戦績はYahoo!スポーツ競馬・JRA資料・結果記事からの転記で、海外馬などは主要レースのみです。天候・馬場が空欄の戦績は適性表の該当列に入りません。</p>`:''}
-  ${RC.data&&mode==='live'?`<p class="hd-note">出典：<a href="https://winsight.jp/race/bachu?rc=2026121309050411">WIN!SIGHT 阪神JF 馬柱</a>（12月12日取得、単勝・人気は前売り時点）。前走までの戦績は天気・馬場が未取得のため、適性表の馬場・天候の列には入りません。</p>`:''}
+  ${RC.data&&mode==='live'&&RC.data.meta.note?`<p class="hd-note">${RC.data.meta.note}</p>`:''}
   ${mode==='s2025'?`<p class="hd-note">サンプルの出典：<a href="https://www.jra.go.jp/datafile/seiseki/g1/arima/result/arima2025.html">JRA 有馬記念2025 成績</a>、netkeiba・m-jockeyの各馬戦績（2025年12月27日以前の出走）。空欄は未取得。メルボルンC・インターナショナルSは頭数・馬場が未取得。</p>`:''}`;
 }
 function emptyMsg(){return `<div class="hd-empty"><p><b>今年の出走馬がまだありません。</b><br>「出走馬」タブで馬番・馬名・騎手を入れると、ここに並びます。詳細は「入力」で追加できます。</p><div class="hd-bar" style="justify-content:center">${P2026()?`<button data-hd-y="p2026">2026年予想メンバーを見る</button>`:''}<button data-hd-y="s2025">2025年サンプルで試す</button></div></div>`}
@@ -97,7 +98,7 @@ function vList(H){
   const k=sortKey,s=[...H].sort((a,b)=>k==='fit'?b.F-a.F:k==='top3'?b.T.top3-a.T.top3:k==='pop'?(a.pop||99)-(b.pop||99):k==='age'?(a.age||0)-(b.age||0):(a.no||99)-(b.no||99));
   return `<div class="hd-bar"><label class="hd-note" for="hd-sort">並び順</label><select id="hd-sort">${[['no','馬番'],['fit','簡易適性スコア'],['top3','通算複勝率'],['pop','人気'],['age','年齢']].map(([v,l])=>`<option value="${v}"${v===k?' selected':''}>${l}</option>`).join('')}</select>${mode==='s2025'?`<button data-hd-res aria-pressed="${showRes}">${showRes?'結果を隠す':'結果を見る'}</button>`:''}</div>
   <div class="hd-cards">${s.map(h=>{const last=h.R.slice(-5);const noData=!h.R.length;return `<article class="hd-card" data-hd-card="${esc(h.no)}">
-   <div class="hd-top">${wk(h)}<div><div class="hd-nm">${esc(h.name)}${showRes&&mode==='s2025'&&h.res?`<span class="hd-res">${esc(h.res.fin)}着</span>`:''}</div><div class="hd-meta">${[h.sex&&h.age?esc(h.sex)+esc(h.age):'',h.kg?esc(h.kg)+'kg':'',esc(h.jockey),h.pop?esc(h.pop)+'人気':'',h.odds?esc(h.odds)+'倍':''].filter(Boolean).join(' · ')||'詳細未入力'}</div></div>
+   <div class="hd-top">${wk(h)}<div><div class="hd-nm">${esc(h.name)}${showRes&&mode==='s2025'&&h.res?`<span class="hd-res">${esc(h.res.fin)}着</span>`:''}</div><div class="hd-meta">${[h.sex&&h.age?esc(h.sex)+esc(h.age):'',h.kg?esc(h.kg)+'kg':'',esc(h.jockey),h.pop?popLb()+esc(h.pop)+'人気':'',h.odds?esc(h.odds)+'倍':''].filter(Boolean).join(' · ')||'詳細未入力'}</div></div>
    <div class="hd-rk">適性<br><b>${noData?'–':h.F}</b></div></div>
    <div class="hd-meter"><i style="width:${noData?0:h.F}%"></i></div>
    ${noData?`<p class="hd-note" style="margin:6px 0 0">戦績が未入力です（「入力」から追加）</p>`:`<div class="hd-row2"><span>通算 ${h.T.n}戦 ${recStr(h.T)}</span><span>複勝率 ${pct(h.T.top3)}</span></div>
@@ -125,7 +126,7 @@ function vHorse(H){
   return `<div class="hd-pick">${H.map(x=>`<button aria-selected="${x.no===sel}" data-hd-pick="${esc(x.no)}">${esc(x.no)} ${esc(x.name)}</button>`).join('')}</div>
   <div class="hd-panel"><div class="hd-top">${wk(h)}<h3 style="margin:0">${esc(h.name)}</h3></div>
    <p class="hd-meta" style="margin:6px 0 10px">${[h.sex&&h.age?esc(h.sex)+esc(h.age):'',h.kg?'斤量'+esc(h.kg)+'kg':'',esc(h.jockey),esc(h.trainer||'')].filter(Boolean).join(' · ')}${showRes&&mode==='s2025'&&h.res?`<br><b>結果 ${esc(h.res.fin)}着 ${esc(h.res.time)}（通過${esc(h.res.pass)}・上がり${esc(h.res.l3)}）</b>`:''}</p>
-   <div class="hd-prof">${[['通算',T.n?`${T.n}戦 ${recStr(T)}`:''],['勝率 / 複勝率',T.n?`${pct(T.win)} / ${pct(T.top3)}`:''],['父',h.sire],['母（母父）',`${h.dam||''}${h.damsire?`（${h.damsire}）`:''}`],['生年月日',h.birth],['毛色',h.color],['生産',h.breeder],['馬体重',h.bw],['人気',h.pop?h.pop+'番人気':'']].map(([k,v])=>`<div><span>${k}</span>${esc(v||'未入力')}</div>`).join('')}</div></div>
+   <div class="hd-prof">${[['通算',T.n?`${T.n}戦 ${recStr(T)}`:''],['勝率 / 複勝率',T.n?`${pct(T.win)} / ${pct(T.top3)}`:''],['父',h.sire],['母（母父）',`${h.dam||''}${h.damsire?`（${h.damsire}）`:''}`],['生年月日',h.birth],['毛色',h.color],['生産',h.breeder],['馬体重',h.bw],['人気',h.pop?popLb()+h.pop+'番人気':'']].map(([k,v])=>`<div><span>${k}</span>${esc(v||'未入力')}</div>`).join('')}</div></div>
   ${h.R.length?`<div class="hd-panel"><h3>着順の推移</h3><p class="hd-note" style="margin:0">上ほど好走（帯は3着以内）。<span style="color:var(--turf2)">●</span>芝 <span style="color:#a0662a">■</span>ダート、塗りつぶしは重賞。点をタップで詳細。</p><div class="hd-fig" id="hd-trend"><svg role="img" aria-label="着順の推移"></svg></div></div>
   <div class="hd-panel hd-bars"><h3>条件別の成績</h3><p class="hd-note" style="margin:0">棒＝<span style="color:var(--red)">1着</span>と<span style="color:var(--gold)">2〜3着</span>の割合。右は 1着-2着-3着-4着以下 の回数。</p>
    ${groups.map(g=>`<h4>${g}</h4>${COLS.filter(c=>c[0]===g).map(c=>{const o=rec(h.R.filter(c[2]));return `<div class="r"><span>${c[1]}</span><span class="t">${bar(o)}</span><span class="v">${o.n?recStr(o):'–'}</span></div>`}).join('')}`).join('')}

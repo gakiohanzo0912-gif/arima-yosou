@@ -1,4 +1,5 @@
-/* レース切替：有馬記念と阪神JFを1つのアプリで扱う。
+/* 有馬記念の出走馬データは data-2026.js（このファイルより先に読み込む）。
+   レース切替：有馬記念と阪神JFを1つのアプリで扱う。
    window.RACE が今選んでいるレース。共有DBの race/* と preds/* は、阪神JFでは文書名に hjf_ を付けて別に保存する
    （例: race/entries → race/hjf_entries、preds/p1 → preds/hjf_p1）。horsedata は馬名キーなので共通。 */
 (function(){
@@ -26,11 +27,11 @@ const H=[
 ];
 // 脚質（近走のコーナー通過順から。0逃げ 1先行 2差し 3追込）
 const STY=[2,1,2,1,0,1,0,1,1,3,2,2,1,0,1,1,1,2];
-const HJF={meta:{date:'2026-12-13',name:'第78回阪神ジュベナイルフィリーズ',oddsAt:'12月12日時点の前売り'},
+const HJF={meta:{sub:'枠順確定。単勝は12月12日時点の前売り',note:'出典：<a href="https://winsight.jp/race/bachu?rc=2026121309050411">WIN!SIGHT 阪神JF 馬柱</a>（12月12日取得、単勝・人気は前売り時点）。前走までの戦績は天気・馬場が未取得のため、適性表の馬場・天候の列には入りません。',date:'2026-12-13',name:'第78回阪神ジュベナイルフィリーズ',oddsAt:'12月12日時点の前売り'},
  horses:H.map(a=>({style:STY[a[0]-1],no:a[0],name:a[1],jockey:a[2],trainer:a[3],sire:a[4],odds:a[5],pop:a[6],sex:'牝',age:2,kg:55,runs:a[7].join('\n')}))};
 
 const RACES={
- arima:{id:'arima',name:'有馬記念',title:'有馬記念 2人予想帳',sub:'中山 芝2500m ／ 2人で予想、データで検討、シミュレーションレースで占う',venue:'中山',dist:2500,course:'中山芝2500 右',date:'2026-12-27',pfx:'',g1:'有馬記念'},
+ arima:{id:'arima',name:'有馬記念',title:'有馬記念 2人予想帳',sub:'12月27日（日）15:40発走 ・ 中山 芝2500m ・ 3歳以上G1 16頭',venue:'中山',dist:2500,course:'中山芝2500 右',date:'2026-12-27',pfx:'',g1:'有馬記念',data:window.ARIMA_2026},
  hjf:{id:'hjf',name:'阪神JF',title:'阪神JF 2人予想帳',sub:'12月13日（日）15:40発走 ・ 阪神 芝1600m（外回り）・ 2歳牝馬G1 18頭',venue:'阪神',dist:1600,course:'阪神芝1600 右（外）',date:'2026-12-13',pfx:'hjf_',g1:'阪神ジュベナイルフィリーズ',data:HJF}
 };
 const KEY='arima-race-sel';

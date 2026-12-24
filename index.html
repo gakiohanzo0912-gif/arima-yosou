@@ -85,7 +85,8 @@ th{font-size:13px;color:var(--mute);font-weight:700}
 @media(prefers-reduced-motion:no-preference){.mk,.tabs button{transition:background .15s,color .15s}}
 </style>
 <link rel="stylesheet" href="data-tab.css">
-<script src="races.js"></script>
+<script src="data-2026.js"></script>
+<script src="races.js?v=1224"></script>
 </head>
 <body>
 <header class="hero">
@@ -151,7 +152,7 @@ th{font-size:13px;color:var(--mute);font-weight:700}
   <section id="v-horses" hidden>
     <div class="card">
       <h2>出走馬</h2>
-      <p class="note">枠順確定後に馬番・馬名・騎手を入れてください。枠は頭数から自動で計算します。年齢や適性などの詳細データは次の版で追加予定です。</p>
+      <p class="note">枠順・騎手は確定したものを入れてあります。騎手変更や取消があったときはここで直せます。枠は頭数から自動で計算します。</p>
       <div class="scroll"><table class="ft hz"><thead><tr><th>枠</th><th>馬番</th><th>馬名</th><th>騎手</th><th></th></tr></thead><tbody id="horseBody"></tbody></table></div>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="addHorse" style="flex:0 0 auto">＋ 馬を追加</button>
@@ -162,10 +163,9 @@ th{font-size:13px;color:var(--mute);font-weight:700}
 </main>
 <script src="firebase-config.js"></script>
 <script src="data-sample-2025.js"></script>
-<script src="data-2026-pred.js"></script>
-<script>if(window.RACE&&RACE.id!=='arima'){delete window.ARIMA_S2025;delete window.ARIMA_P2026}</script>
-<script src="data-tab.js"></script>
-<script src="race-tab.js"></script>
+<script>if(window.RACE&&RACE.id!=='arima'){delete window.ARIMA_S2025}</script>
+<script src="data-tab.js?v=1224"></script>
+<script src="race-tab.js?v=1224"></script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),.hd-stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>
 {

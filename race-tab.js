@@ -373,7 +373,7 @@ function field(){
     if(h.runs&&!sim.stats[h.no]){const d=derive(h);if(d)Object.assign(o,d)}
     if(h.style!=null&&!(sim.stats[h.no]&&sim.stats[h.no].style!=null))o.style=+h.style;
     Object.assign(o,s);return{...o,no:h.no,name:h.name||('（'+h.no+'番）'),jockey:h.jockey||'',runs:h.runs}});
-  return{list,demo,missing:demo?0:real.filter(h=>!sim.stats[h.no]).length};
+  return{list,demo,missing:demo?0:real.filter(h=>!sim.stats[h.no]&&!h.runs).length};
 }
 function runMC(){
   const F=field(),N=F.list.length;if(!N)return;const win=Array(N).fill(0),top3=Array(N).fill(0),T=10000,tri=[];let k=0;q('mc').disabled=true;q('multi').hidden=true;const cond=card&&card.key===fkey(F)?card.cond:null;
@@ -449,7 +449,7 @@ function picksUI(){
 function editor(){
   const F=field(),L2=F.list;
   q('srcnote').textContent=F.p26?'2026年の予想メンバー16頭。能力値は各馬の戦績と想定人気から自動で作り、脚質は予想です。スライダーの変更はこの端末だけで、共有されません。':F.s25?'2025年の出走馬16頭。能力値は各馬の戦績（着順・レースの格・距離・コース・馬場）と当日の人気から自動で作り、脚質だけは当日の通過順から決めています。スライダーの変更はこの端末だけで、共有されません。':F.demo?'出走馬がまだ登録されていないので、架空のサンプル16頭で走ります。「出走馬」タブで登録すると自動で入れ替わります。':
-    `出走馬${L2.length}頭。${F.missing?`${F.missing}頭は能力値が未入力のため仮の値（全項目70前後）で走ります。`:'全頭の能力値が入っています。'}能力値の数字は仮のもので、2人で共有されます。`;
+    `出走馬${L2.length}頭。${F.missing?`${F.missing}頭は能力値が未入力のため仮の値（全項目70前後）で走ります。`:'能力値は各馬の戦績と人気から自動で作っています。'}スライダーで変えた値は2人で共有されます。`;
   if(!L2.some(h=>h.no===selNo))selNo=L2[0]?L2[0].no:1;
   q('hsel').innerHTML=L2.map(h=>`<option value="${h.no}"${h.no===selNo?' selected':''}>${h.no} ${esc(h.name)}</option>`).join('');
   const h=L2.find(x=>x.no===selNo);if(!h){q('ed').innerHTML='';return}

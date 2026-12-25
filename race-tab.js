@@ -159,14 +159,14 @@ const STY=['逃げ','先行','差し','追込'];
 const COATS={'鹿毛':['#8a4b24','#4e2812'],'黒鹿毛':['#4a2a18','#24130a'],'青鹿毛':['#2b2220','#120c0b'],'栗毛':['#b5651d','#6e3a0e'],'栃栗毛':['#8c4a1c','#5a2c0c'],'芦毛':['#b9b9b4','#77777a'],'白毛':['#f2f2ee','#b8b8b8']};
 const WAKU=[['#f4f4f4','#222'],['#222','#fff'],['#e33b2e','#fff'],['#2f6fe0','#fff'],['#f3d31c','#222'],['#2aa84a','#fff'],['#f08a1d','#222'],['#f39ac4','#222']];
 const NUMK=[['spd','スピード'],['sta','スタミナ'],['pow','パワー'],['kick','瞬発力'],['guts','根性'],['mud','道悪'],['nak',VN+'適性'],['jk','騎手力']];
-const DEF={age:RC.id==='hjf'?2:4,sex:RC.id==='hjf'?'牝':'牡',coat:'鹿毛',style:1,spd:70,sta:70,pow:70,kick:70,guts:70,mud:50,nak:50,jk:65};
+const DEF={age:RC.age||4,sex:RC.sex||'牡',coat:'鹿毛',style:1,spd:70,sta:70,pow:70,kick:70,guts:70,mud:50,nak:50,jk:65};
 /* 出走馬が未登録のときのデモ用（架空の馬） */
 const DEMO=[['ユキミノサクラ',4,'牝','栗毛',78,1,82,80,70,84,76,55],['ゴールドアーチ',5,'牡','鹿毛',72,2,80,86,78,82,80,70],['ハヤテノツルギ',3,'牡','黒鹿毛',85,1,88,84,74,86,78,48],['シロガネスター',6,'牡','芦毛',66,3,76,88,72,90,84,62],['カゲロウライン',4,'牡','青鹿毛',70,0,84,78,80,70,86,66],['アマツヒバリ',3,'牝','鹿毛',74,2,83,80,68,88,72,40],['ベニノホムラ',5,'牡','栗毛',80,1,85,85,82,80,82,78],['クロガネボルト',7,'牡','黒鹿毛',62,0,78,74,86,66,90,85],['ミナモノヒカリ',4,'牡','鹿毛',76,2,86,90,76,85,80,58],['サザンクロス',5,'セ','栃栗毛',64,3,74,82,70,87,74,72],['ツキカゲマル',3,'牡','鹿毛',82,2,87,86,75,89,79,52],['オオゾラノウタ',6,'牝','芦毛',68,1,79,83,71,78,77,60],['イナズマリュウセイ',4,'牡','黒鹿毛',77,1,86,81,84,79,81,64],['フユノタイヨウ',5,'牡','栗毛',60,0,80,76,78,72,85,74],['ハルカゼノミチ',4,'牡','青鹿毛',71,3,82,88,73,88,76,50],['ヨイヤミノツバサ',8,'牡','鹿毛',58,2,72,84,70,80,88,80]]
   .map((a,i)=>({no:i+1,name:a[0],jockey:'',age:a[1],sex:a[2],coat:a[3],jk:a[4],style:a[5],spd:a[6],sta:a[7],pow:a[8],kick:a[9],guts:a[10],mud:a[11]}));
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const wt=h=>h.age<=2?55:(h.age<=3?56:58)-(h.sex==='牝'?2:0);
+const wt=h=>h.age<=2?(h.sex==='牝'?55:56):(h.age<=3?56:58)-(h.sex==='牝'?2:0);
 function wakuOf(no,n){if(n<=8)return no;const base=Math.floor(n/8),extra=n%8;let c=0;for(let w=1;w<=8;w++){c+=base+(w>8-extra?1:0);if(no<=c)return w}return 8}
 const wk=(no,n)=>WAKU[(wakuOf(no,n)||1)-1];
 
@@ -203,8 +203,8 @@ function derive(h){
   return o;
 }
 /* ---------- course & simulation ---------- */
-/* 有馬は中山2500（1周半）。阪神1600外回りは向正面スタート・3〜4コーナー1回・直線約470m になるよう1周の長さを合わせる */
-const L=RC.dist||2500,LAP=L===2500?1667:L/0.7,FIN=0.2,MILE=L<2000;
+/* 中山内回りは1周1667m（有馬の2500は1周半、ホープフルの2000は正面スタートで1周と少し）。阪神1600外回りは向正面スタート・3〜4コーナー1回・直線約470m になるよう1周の長さを合わせる */
+const L=RC.dist||2500,LAP=VN==='中山'?1667:L/0.7,FIN=0.2,MILE=L<2000;
 const uAt=d=>(((FIN-(L-d)/LAP)%1)+1)%1;
 const secOf=u=>u<0.3?0:u<0.5?1:u<0.8?2:3;
 const SECN=['ホームストレッチ','1〜2コーナー','向正面','3〜4コーナー'];
@@ -261,7 +261,8 @@ function step(rc,dt){
 
 /* ---------- 描画（なめらかなベクター描画。論理サイズ W×H を端末の解像度に合わせて拡大） ---------- */
 let el,q,cx,mx,W=480,H=270,opt={},db=null,SC=1;
-let sim={stats:{},ground:0,weather:0},rc=null,ord=[],seed=1,speed=1,last=0,mounted=false,lastRes=null,mcRes=null,selNo=1,camX=0,fx=[];
+const SIM0=()=>({stats:{},ground:Math.max(0,['良','稍重','重','不良'].indexOf(RC.init&&RC.init.going)),weather:Math.max(0,['晴','曇','雨','雪'].indexOf(RC.init&&RC.init.weather))});
+let sim=SIM0(),rc=null,ord=[],seed=1,speed=1,last=0,mounted=false,lastRes=null,mcRes=null,selNo=1,camX=0,fx=[];
 const LS=RC.ls('arima-dotrace-v2');
 const PX=5,NF=8;
 function shade(hex,f){const n=parseInt(String(hex).slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return`rgb(${m(r)},${m(g)},${m(b)})`}
@@ -414,7 +415,7 @@ function resetMC(){try{q('multi').hidden=true;q('bars').innerHTML='<span class="
 function preds2(){const p=(opt.getPreds&&opt.getPreds())||{},H=(opt.getHorses&&opt.getHorses())||[];return['p1','p2'].map(k=>{const d=p[k]||{};const no=Object.entries(d.marks||{}).find(([,m])=>m==='◎');const h=no&&H.find(x=>x.no===+no[0]);return h?h.name:null})}
 function preds(){const p=(opt.getPreds&&opt.getPreds())||{};
   return['p1','p2'].map((k,i)=>{const d=p[k]||{};const no=Object.entries(d.marks||{}).find(([,m])=>m==='◎');return{name:d.name||(i?'予想者B':'予想者A'),pick:no?+no[0]:null,col:i?'var(--ar-p2)':'var(--ar-p1)'}})}
-function loadLocal(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.stats)sim={stats:{},ground:0,weather:0,...s}}catch(e){}}
+function loadLocal(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.stats)sim={...SIM0(),...s}}catch(e){}}
 let tSave=0,pend=false;
 function save(){try{localStorage.setItem(LS,JSON.stringify(sim))}catch(e){}
   if(!db)return;clearTimeout(tSave);pend=true;

@@ -65,6 +65,7 @@ th{font-size:13px;color:var(--mute);font-weight:700}
 [hidden]{display:none!important}
 .scroll{overflow-x:auto}
 @media(max-width:600px){
+ .rsel{flex-wrap:nowrap}.rsel button{flex:1 1 auto;padding:0 6px;font-size:13px;line-height:1.25}
  table{font-size:14px}.hide-s{display:none}.mcell{width:38px;font-size:20px}
  .wrap{padding:14px 12px 60px}.card{padding:14px;border-radius:12px}
  .tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;margin:0 0 8px;flex-wrap:nowrap}
@@ -86,11 +87,12 @@ th{font-size:13px;color:var(--mute);font-weight:700}
 </style>
 <link rel="stylesheet" href="data-tab.css">
 <script src="data-2026.js"></script>
-<script src="races.js?v=1224"></script>
+<script src="data-hopeful-2026.js?v=1226"></script>
+<script src="races.js?v=1226"></script>
 </head>
 <body>
 <header class="hero">
-  <div class="rsel" role="group" aria-label="レースを選ぶ"><button data-race="hjf">阪神JF 12/13</button><button data-race="arima">有馬記念 12/27</button></div>
+  <div class="rsel" role="group" aria-label="レースを選ぶ"><button data-race="hjf">阪神JF 12/13</button><button data-race="hopeful">ホープフルS 12/26</button><button data-race="arima">有馬記念 12/27</button></div>
   <h1 id="heroT">有馬記念 2人予想帳</h1>
   <p id="heroS">中山 芝2500m ／ 2人で予想、データで検討、シミュレーションレースで占う</p>
 </header>
@@ -164,8 +166,8 @@ th{font-size:13px;color:var(--mute);font-weight:700}
 <script src="firebase-config.js"></script>
 <script src="data-sample-2025.js"></script>
 <script>if(window.RACE&&RACE.id!=='arima'){delete window.ARIMA_S2025}</script>
-<script src="data-tab.js?v=1224"></script>
-<script src="race-tab.js?v=1224"></script>
+<script src="data-tab.js?v=1226"></script>
+<script src="race-tab.js?v=1226"></script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),.hd-stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>
 {

@@ -64,7 +64,7 @@ const heatC=x=>HEAT[Math.min(5,Math.floor(x*6))];
 // ---------- 状態 ----------
 const LS=RC.ls('arima-horsedata-v2');
 let root=null,ctx={horses:[],db:null},mode='live',chosen=false,sub='list',sel=null,sortKey='no',showRes=false,subscribed=false,dbState='local';
-let details={},cond={weather:'晴',going:'良'};
+let details={},cond={weather:'晴',going:'良',...RC.init};
 try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){details=j.details||{};cond={...cond,...j.cond}}}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({details,cond}))}catch(e){}};
 const curCond=()=>mode==='s2025'?{weather:S2025.meta.weather||'晴',going:S2025.meta.going||'良'}:cond;

@@ -1,7 +1,8 @@
-/* 有馬記念の出走馬データは data-2026.js（このファイルより先に読み込む）。
-   レース切替：有馬記念と阪神JFを1つのアプリで扱う。
+/* 有馬記念の出走馬データは data-2026.js、ホープフルSは data-hopeful-2026.js（どちらもこのファイルより先に読み込む）。
+   レース切替：有馬記念・ホープフルS・阪神JFを1つのアプリで扱う。
    window.RACE が今選んでいるレース。共有DBの race/* と preds/* は、阪神JFでは文書名に hjf_ を付けて別に保存する
-   （例: race/entries → race/hjf_entries、preds/p1 → preds/hjf_p1）。horsedata は馬名キーなので共通。 */
+   （例: race/entries → race/hjf_entries、preds/p1 → preds/hjf_p1）。ホープフルSは hopeful_。
+   init は天候・馬場の初期値（共有DBに保存があればそちらが優先）。horsedata は馬名キーなので共通。 */
 (function(){
 'use strict';
 // 戦績: 日付,競馬場,天気,レース名,頭数,着順,騎手,斤量,コース,馬場,人気（天気・馬場は未取得のため空欄）
@@ -32,17 +33,18 @@ const HJF={meta:{sub:'枠順確定。単勝は12月12日時点の前売り',note
 
 const RACES={
  arima:{id:'arima',name:'有馬記念',title:'有馬記念 2人予想帳',sub:'12月27日（日）15:40発走 ・ 中山 芝2500m ・ 3歳以上G1 16頭',venue:'中山',dist:2500,course:'中山芝2500 右',date:'2026-12-27',pfx:'',g1:'有馬記念',data:window.ARIMA_2026},
- hjf:{id:'hjf',name:'阪神JF',title:'阪神JF 2人予想帳',sub:'12月13日（日）15:40発走 ・ 阪神 芝1600m（外回り）・ 2歳牝馬G1 18頭',venue:'阪神',dist:1600,course:'阪神芝1600 右（外）',date:'2026-12-13',pfx:'hjf_',g1:'阪神ジュベナイルフィリーズ',data:HJF}
+ hjf:{id:'hjf',name:'阪神JF',title:'阪神JF 2人予想帳',sub:'12月13日（日）15:40発走 ・ 阪神 芝1600m（外回り）・ 2歳牝馬G1 18頭',venue:'阪神',dist:1600,course:'阪神芝1600 右（外）',date:'2026-12-13',pfx:'hjf_',g1:'阪神ジュベナイルフィリーズ',age:2,sex:'牝',data:HJF},
+ hopeful:{id:'hopeful',name:'ホープフルS',title:'ホープフルS 2人予想帳',sub:'12月26日（土）15:45発走 ・ 中山 芝2000m ・ 2歳G1 17頭',venue:'中山',dist:2000,course:'中山芝2000 右',date:'2026-12-26',pfx:'hopeful_',g1:'ホープフルステークス',age:2,sex:'牡',init:{weather:'晴',going:'重'},data:window.HOPEFUL_2026}
 };
 const KEY='arima-race-sel';
 let id=null;
 try{const u=new URLSearchParams(location.search).get('race');if(u&&RACES[u]){id=u;localStorage.setItem(KEY,u)}}catch(e){}
 if(!id){try{id=localStorage.getItem(KEY)}catch(e){}}
-// 選んでいなければ、阪神JF当日（12/13）までは阪神JF、それ以降は有馬記念を開く
-if(!RACES[id]){const jst=new Date(Date.now()+9*36e5).toISOString().slice(0,10);id=jst<='2026-12-13'?'hjf':'arima'}
+// 選んでいなければ、阪神JF当日（12/13）までは阪神JF、ホープフルS当日（12/26）まではホープフルS、それ以降は有馬記念を開く
+if(!RACES[id]){const jst=new Date(Date.now()+9*36e5).toISOString().slice(0,10);id=jst<='2026-12-13'?'hjf':jst<='2026-12-26'?'hopeful':'arima'}
 const R=RACES[id];
 R.doc=p=>R.pfx?String(p).replace(/^(race|preds)\/(.+)$/,(m,c,d)=>c+'/'+R.pfx+d):p; // 共有DBの文書名
 R.ls=k=>R.pfx?k+'-'+R.id:k;                                                       // この端末の保存キー
-R.switchTo=to=>{if(!RACES[to]||to===R.id)return;try{localStorage.setItem(KEY,to)}catch(e){}const u=new URL(location.href);u.searchParams.delete('race');location.href=u.pathname+u.search+location.hash};
+R.switchTo=to=>{if(!RACES[to]||to===R.id)return;try{localStorage.setItem(KEY,to)}catch(e){}const u=new URL(location.href);u.searchParams.delete('race');history.replaceState(null,'',u.pathname+u.search+u.hash);location.reload()}; // URLに # が付くと href の代入では再読み込みされないため reload する
 window.RACES=RACES;window.RACE=R;
 })();
